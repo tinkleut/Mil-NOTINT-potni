@@ -1,3 +1,5 @@
+// FILE FOR FUNCTIONS THAT ARE USED WHEN SENDING EMAIL MESSAGES
+
 const { sendMail } = require("./mailer");
 
 function escapeHtml(value = "") {
@@ -64,7 +66,11 @@ async function safeSend({ to, subject, text, html, replyTo } = {}) {
     if (!to || (Array.isArray(to) && !to.length)) return false;
 
     try {
-        await sendMail({ to, subject, text, html, replyTo });
+        const subjectPrefix = "Potni nalogi MIL";
+        const brandedSubject = subject
+            ? (subject.startsWith(subjectPrefix) ? subject : `${subjectPrefix} - ${subject}`)
+            : subjectPrefix;
+        await sendMail({ to, subject: brandedSubject, text, html, replyTo });
         return true;
     } catch (error) {
         console.error(`Napaka pri pošiljanju e-pošte (${subject}):`, error);
@@ -93,7 +99,7 @@ async function orderCreatedByAdmin({ displayId, traveler }) {
         displayId,
         traveler,
         subject: (id) => `Potni nalog ${id} je ustvarjen`,
-        text: (id) => `Admin je za vas ustvaril potni nalog ${id}.`,
+        text: (id) => `Admin je za vas ustvaril potni nalog ${id}. Poslano iz aplikacije Potni nalogi MIL.`,
     });
 }
 
@@ -104,7 +110,7 @@ async function orderApproved({ displayId, traveler, actor, changedBy }) {
             displayId,
             traveler,
             subject: (id) => `Potni nalog ${id} je odobren`,
-            text: (id) => `Vaš potni nalog ${id} je bil odobren.`,
+            text: (id) => `Vaš potni nalog ${id} je bil odobren. Poslano iz aplikacije Potni nalogi MIL.`,
         });
     }
 
@@ -117,7 +123,7 @@ async function orderDisapproved({ displayId, traveler, actor, changedBy }) {
             displayId,
             traveler,
             subject: (id) => `Potni nalog ${id} je zavrnjen`,
-            text: (id) => `Vaš potni nalog ${id} je bil zavrnjen.`,
+            text: (id) => `Vaš potni nalog ${id} je bil zavrnjen. Poslano iz aplikacije Potni nalogi MIL.`,
         });
     }
     throw new Error(`Neznan changedBy: ${changedBy}`);
@@ -129,7 +135,7 @@ async function orderDeleted({ displayId, traveler, actor, changedBy }) {
             displayId,
             traveler,
             subject: (id) => `Potni nalog ${id} je bil izbrisan`,
-            text: (id) => `Vaš potni nalog ${id} je bil izbrisan s strani admina.`,
+            text: (id) => `Vaš potni nalog ${id} je bil izbrisan s strani admina. Poslano iz aplikacije Potni nalogi MIL.`,
         });
     }
 
@@ -139,7 +145,7 @@ async function orderDeleted({ displayId, traveler, actor, changedBy }) {
             to: adminRecipients(),
             replyTo: actor?.email,
             subject: `Potni nalog ${displayId} je bil izbrisan`,
-            text: `Zaposleni ${actorLabel(actor, traveler)} je izbrisal potni nalog ${displayId}.`,
+            text: `Zaposleni ${actorLabel(actor, traveler)} je izbrisal potni nalog ${displayId}. Poslano iz aplikacije Potni nalogi MIL.`,
         });
 
         return { admin: sent };
@@ -155,7 +161,7 @@ async function orderUpdated({ displayId, traveler, actor, changedBy, changes = [
         const sent = await safeSend({
             to: traveler?.email,
             subject: `Potni nalog ${displayId} je bil posodobljen`,
-            text: `Vaš potni nalog ${displayId} je bil posodobljen s strani admina.\n\nSpremembe:\n${formattedChanges.text}`,
+            text: `Vaš potni nalog ${displayId} je bil posodobljen s strani admina.\n\nSpremembe:\n${formattedChanges.text}\n\nPoslano iz aplikacije Potni nalogi MIL.`,
             html: `<p>Vaš potni nalog <b>${escapeHtml(displayId)}</b> je bil posodobljen s strani admina.</p><p><b>Spremembe:</b></p>${formattedChanges.html}`,
         });
 
@@ -168,7 +174,7 @@ async function orderUpdated({ displayId, traveler, actor, changedBy, changes = [
             to: adminRecipients(),
             replyTo: actor?.email,
             subject: `Potni nalog ${displayId} je bil posodobljen`,
-            text: `Zaposleni ${actorLabel(actor, traveler)} je posodobil potni nalog ${displayId}.`,
+            text: `Zaposleni ${actorLabel(actor, traveler)} je posodobil potni nalog ${displayId}. Poslano iz aplikacije Potni nalogi MIL.`,
         });
 
         return { admin: sent };
@@ -183,7 +189,7 @@ async function orderPaid({ displayId, traveler, actor, changedBy }) {
             displayId,
             traveler,
             subject: (id) => `Potni nalog ${id} je bil izplačan`,
-            text: (id) => `Vaš potni nalog ${id} je bil izplačan.`,
+            text: (id) => `Vaš potni nalog ${id} je bil izplačan. Poslano iz aplikacije Potni nalogi MIL.`,
         });
     }
     throw new Error(`Neznan changedBy: ${changedBy}`);
@@ -195,7 +201,7 @@ async function obracunUpdated({ displayId, traveler, actor, changedBy }) {
             displayId,
             traveler,
             subject: (id) => `Obračun potnega naloga ${id} je bil posodobljen`,
-            text: (id) => `Vaš obračun potnega naloga ${id} je bil posodobljen s strani admina.`,
+            text: (id) => `Vaš obračun potnega naloga ${id} je bil posodobljen s strani admina. Poslano iz aplikacije Potni nalogi MIL.`,
         });
     }
 
@@ -205,7 +211,7 @@ async function obracunUpdated({ displayId, traveler, actor, changedBy }) {
             to: adminRecipients(),
             replyTo: actor?.email,
             subject: `Obračun potnega naloga ${displayId} je bil posodobljen`,
-            text: `Zaposleni ${actorLabel(actor, traveler)} je posodobil obračun potnega naloga ${displayId}.`,
+            text: `Zaposleni ${actorLabel(actor, traveler)} je posodobil obračun potnega naloga ${displayId}. Poslano iz aplikacije Potni nalogi MIL.`,
         });
 
         return { admin: sent };
@@ -220,7 +226,7 @@ async function orderCompleted({ displayId, traveler, actor, changedBy }) {
             displayId,
             traveler,
             subject: (id) => `Potni nalog ${id} je bil zaključen in izplačan`,
-            text: (id) => `Potni nalog ${id} je bil zaključen s strani admina ter uspešno izplačan.`,
+            text: (id) => `Potni nalog ${id} je bil zaključen s strani admina ter uspešno izplačan. Poslano iz aplikacije Potni nalogi MIL.`,
         });
     }
     throw new Error(`Neznan changedBy: ${changedBy}`);
@@ -231,7 +237,7 @@ async function orderStatusChanged({ displayId, traveler, fromStatus, toStatus, i
     const sent = await safeSend({
         to: traveler?.email,
         subject: `${orderType} ${displayId} ima nov status`,
-        text: `Status vašega ${orderType.toLowerCase()} ${displayId} se je samodejno spremenil iz "${fromStatus}" v "${toStatus}" zaradi datumov potovanja.`,
+        text: `Status vašega ${orderType.toLowerCase()} ${displayId} se je samodejno spremenil iz "${fromStatus}" v "${toStatus}" zaradi datumov potovanja. Poslano iz aplikacije Potni nalogi MIL.`,
     });
 
     return { traveler: sent };
@@ -242,7 +248,7 @@ async function monthlyOrderCreatedByAdmin({ displayId, traveler }) {
         displayId,
         traveler,
         subject: (id) => `Mesečni potni nalog ${id} je ustvarjen`,
-        text: (id) => `Admin je za vas ustvaril mesečni potni nalog ${id}.`,
+        text: (id) => `Admin je za vas ustvaril mesečni potni nalog ${id}. Poslano iz aplikacije Potni nalogi MIL.`,
     });
 }
 
@@ -253,13 +259,13 @@ async function monthlyOrderCreated({ displayId, traveler, actor, order }) {
         to: adminRecipients(),
         replyTo: actor?.email,
         subject: `Nov mesečni potni nalog ${displayId}: ${fullname}`,
-        text: `${fullname} je oddal mesečni potni nalog ${displayId}.`,
+        text: `${fullname} je oddal mesečni potni nalog ${displayId}. Poslano iz aplikacije Potni nalogi MIL.`,
         html: `<p><b>${escapeHtml(fullname)}</b> je oddal nov mesečni potni nalog <b>${escapeHtml(displayId)}</b>.</p>${orderSummaryHtml(order)}`,
     });
     const employee = await safeSend({
         to: traveler?.email,
         subject: `Mesečni potni nalog ${displayId} je prejet.`,
-        text: `Mesečni potni nalog ${displayId} je bil oddan in čaka na odobritev.`,
+        text: `Mesečni potni nalog ${displayId} je bil oddan in čaka na odobritev. Poslano iz aplikacije Potni nalogi MIL.`,
     });
     return { admin, traveler: employee };
 }
@@ -270,7 +276,7 @@ async function monthlyOrderApproved({ displayId, traveler, actor, changedBy }) {
             displayId,
             traveler,
             subject: (id) => `Mesečni potni nalog ${id} je odobren`,
-            text: (id) => `Vaš mesečni potni nalog ${id} je bil odobren.`,
+            text: (id) => `Vaš mesečni potni nalog ${id} je bil odobren. Poslano iz aplikacije Potni nalogi MIL.`,
         });
     }
     throw new Error(`Neznan changedBy: ${changedBy}`);
@@ -282,7 +288,7 @@ async function monthlyOrderDisapproved({ displayId, traveler, actor, changedBy }
             displayId,
             traveler,
             subject: (id) => `Mesečni potni nalog ${id} je zavrnjen`,
-            text: (id) => `Vaš mesečni potni nalog ${id} je bil zavrnjen.`,
+            text: (id) => `Vaš mesečni potni nalog ${id} je bil zavrnjen. Poslano iz aplikacije Potni nalogi MIL.`,
         });
     }
     throw new Error(`Neznan changedBy: ${changedBy}`);
@@ -294,7 +300,7 @@ async function monthlyOrderDeleted({ displayId, traveler, actor, changedBy }) {
             displayId,
             traveler,
             subject: (id) => `Mesečni potni nalog ${id} je bil izbrisan`,
-            text: (id) => `Vaš mesečni potni nalog ${id} je bil izbrisan s strani admina.`,
+            text: (id) => `Vaš mesečni potni nalog ${id} je bil izbrisan s strani admina. Poslano iz aplikacije Potni nalogi MIL.`,
         });
     }
 
@@ -304,7 +310,7 @@ async function monthlyOrderDeleted({ displayId, traveler, actor, changedBy }) {
             to: adminRecipients(),
             replyTo: actor?.email,
             subject: `Mesečni potni nalog ${displayId} je bil izbrisan`,
-            text: `Zaposleni ${actorLabel(actor, traveler)} je izbrisal mesečni potni nalog ${displayId}.`,
+            text: `Zaposleni ${actorLabel(actor, traveler)} je izbrisal mesečni potni nalog ${displayId}. Poslano iz aplikacije Potni nalogi MIL.`,
         });
 
         return { admin: sent };
@@ -320,7 +326,7 @@ async function monthlyOrderUpdated({ displayId, traveler, actor, changedBy, chan
         const sent = await safeSend({
             to: traveler?.email,
             subject: `Mesečni potni nalog ${displayId} je bil posodobljen`,
-            text: `Vaš mesečni potni nalog ${displayId} je bil posodobljen s strani admina.\n\nSpremembe:\n${formattedChanges.text}`,
+            text: `Vaš mesečni potni nalog ${displayId} je bil posodobljen s strani admina.\n\nSpremembe:\n${formattedChanges.text}\n\nPoslano iz aplikacije Potni nalogi MIL.`,
             html: `<p>Vaš mesečni potni nalog <b>${escapeHtml(displayId)}</b> je bil posodobljen s strani admina.</p><p><b>Spremembe:</b></p>${formattedChanges.html}`,
         });
 
@@ -333,7 +339,7 @@ async function monthlyOrderUpdated({ displayId, traveler, actor, changedBy, chan
             to: adminRecipients(),
             replyTo: actor?.email,
             subject: `Mesečni potni nalog ${displayId} je bil posodobljen`,
-            text: `Zaposleni ${actorLabel(actor, traveler)} je posodobil mesečni potni nalog ${displayId}.\n\nSpremembe:\n${formattedChanges.text}`,
+            text: `Zaposleni ${actorLabel(actor, traveler)} je posodobil mesečni potni nalog ${displayId}.\n\nSpremembe:\n${formattedChanges.text}\n\nPoslano iz aplikacije Potni nalogi MIL.`,
             html: `<p>Zaposleni <b>${escapeHtml(actorLabel(actor, traveler))}</b> je posodobil mesečni potni nalog <b>${escapeHtml(displayId)}</b>.</p><p><b>Spremembe:</b></p>${formattedChanges.html}`,
         });
 
@@ -349,7 +355,7 @@ async function monthlyOrderPaid({ displayId, traveler, actor, changedBy }) {
             displayId,
             traveler,
             subject: (id) => `Mesečni potni nalog ${id} je bil izplačan`,
-            text: (id) => `Vaš mesečni potni nalog ${id} je bil izplačan.`,
+            text: (id) => `Vaš mesečni potni nalog ${id} je bil izplačan. Poslano iz aplikacije Potni nalogi MIL.`,
         });
     }
     throw new Error(`Neznan changedBy: ${changedBy}`);
@@ -361,7 +367,7 @@ async function monthlyObracunUpdated({ displayId, traveler, actor, changedBy }) 
             displayId,
             traveler,
             subject: (id) => `Obračun mesečnega potnega naloga ${id} je bil posodobljen`,
-            text: (id) => `Vaš obračun mesečnega potnega naloga ${id} je bil posodobljen s strani admina.`,
+            text: (id) => `Vaš obračun mesečnega potnega naloga ${id} je bil posodobljen s strani admina. Poslano iz aplikacije Potni nalogi MIL.`,
         });
     }
 
@@ -371,7 +377,7 @@ async function monthlyObracunUpdated({ displayId, traveler, actor, changedBy }) 
             to: adminRecipients(),
             replyTo: actor?.email,
             subject: `Obračun mesečnega potnega naloga ${displayId} je bil posodobljen`,
-            text: `Zaposleni ${actorLabel(actor, traveler)} je posodobil obračun mesečnega potnega naloga ${displayId}.`,
+            text: `Zaposleni ${actorLabel(actor, traveler)} je posodobil obračun mesečnega potnega naloga ${displayId}. Poslano iz aplikacije Potni nalogi MIL.`,
         });
 
         return { admin: sent };
@@ -386,7 +392,7 @@ async function monthlyOrderCompleted({ displayId, traveler, actor, changedBy }) 
             displayId,
             traveler,
             subject: (id) => `Mesečni potni nalog ${id} je bil zaključen in izplačan`,
-            text: (id) => `Mesečni potni nalog ${id} je bil zaključen s strani admina in uspešno izplačan.`,
+            text: (id) => `Mesečni potni nalog ${id} je bil zaključen s strani admina in uspešno izplačan. Poslano iz aplikacije Potni nalogi MIL.`,
         });
     }
     throw new Error(`Neznan changedBy: ${changedBy}`);
@@ -403,8 +409,8 @@ async function userInfoChanged({ traveler, actor, changedBy, changes = [] }) {
         return {
             traveler: await safeSend({
                 to: traveler?.email,
-                subject: `Posodobljeni podatki ${fullname}`,
-                text: `Admin je posodobil vaše osebne podatke.${changeDetails}`,
+                subject: `Posodobljeni podatki ${fullname} na aplikaciji za potne naloge`,
+                text: `Admin je posodobil vaše osebne podatke na aplikaciji za potne naloge.${changeDetails}\n\nPoslano iz aplikacije Potni nalogi MIL.`,
             }),
         };
     }
@@ -414,8 +420,8 @@ async function userInfoChanged({ traveler, actor, changedBy, changes = [] }) {
         const sent = await safeSend({
             to: adminRecipients(),
             replyTo: actor?.email,
-            subject: `Posodobljeni podatki uporabnika ${fullname}`,
-            text: `Uporabnik ${actorLabel(actor, traveler)} je posodobil svoje osebne podatke.`,
+            subject: `Posodobljeni podatki uporabnika ${fullname} na aplikaciji za potne naloge`,
+            text: `Uporabnik ${actorLabel(actor, traveler)} je posodobil svoje osebne podatke na aplikaciji za potne naloge MIL.\n\nPoslano iz aplikacije Potni nalogi MIL.`,
         });
 
         return { admin: sent };
@@ -427,7 +433,7 @@ async function userInfoChanged({ traveler, actor, changedBy, changes = [] }) {
 
 async function orderCreated({ displayId, traveler, actor, order }) {
     const fullname = actorLabel(actor, traveler);
-    const message = `${fullname} je oddal potni nalog ${displayId}.`;
+    const message = `${fullname} je oddal potni nalog ${displayId}. Poslano iz aplikacije Potni nalogi MIL.`;
     // Send the submission notice to all admins and set the employee as the reply address.
     const admin = await safeSend({
         to: adminRecipients(),
@@ -439,7 +445,7 @@ async function orderCreated({ displayId, traveler, actor, order }) {
     const employee = await safeSend({
         to: traveler?.email,
         subject: `Potni nalog ${displayId} je prejet.`,
-        text: `Potni nalog ${displayId} je bil oddan in čaka na odobritev.`,
+        text: `Potni nalog ${displayId} je bil oddan in čaka na odobritev. Poslano iz aplikacije Potni nalogi MIL.`,
     });
     return { admin, traveler: employee };
 }
