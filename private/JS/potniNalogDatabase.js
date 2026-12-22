@@ -354,6 +354,55 @@ db.exec(`
     );
 `);
 
+db.exec(`
+    CREATE TABLE IF NOT EXISTS projects (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL COLLATE NOCASE UNIQUE
+    );
+
+    CREATE TABLE IF NOT EXISTS project_catalog_migrations (
+        migration TEXT PRIMARY KEY
+    );
+`);
+
+const projectCatalogSeedMigration = "seed-project-catalog-v1";
+const projectCatalogSeeded = db.prepare(
+    "SELECT 1 FROM project_catalog_migrations WHERE migration = ?"
+).get(projectCatalogSeedMigration);
+
+if (!projectCatalogSeeded) {
+    const defaultProjects = [
+        "CBRN Saas",
+        "CBRN SoS",
+        "Battlepad EDF",
+        "INTEGRIRIS (IRIS-T) MORS",
+        "C4I BKV (Iskra) MORS",
+        "LWS (Rony)",
+        "MWCOE",
+        "GCS Air",
+        "GCS Ground (Rheinmetall Unmanned Vehicles)",
+        "Restreamer",
+        "RoiP (Radio over IP)",
+        "Middleware",
+        "EINSA",
+        "Management",
+        "No project"
+    ];
+    const existingProjects = db.prepare(`
+        SELECT DISTINCT TRIM(vrsta_projekta) AS name
+        FROM potni_nalogi
+        WHERE TRIM(vrsta_projekta) <> ''
+    `).all();
+
+    db.transaction(() => {
+        const insertProject = db.prepare("INSERT OR IGNORE INTO projects (name) VALUES (?)");
+        [...defaultProjects, ...existingProjects.map(project => project.name)]
+            .forEach(name => insertProject.run(name));
+        db.prepare("INSERT INTO project_catalog_migrations (migration) VALUES (?)")
+            .run(projectCatalogSeedMigration);
+    })();
+}
+
 db.prepare("INSERT OR IGNORE INTO drzave (naziv, valuta) VALUES (?, ?)").run("Slovenija", "EUR");
 
 const attachmentColumns = db.prepare("PRAGMA table_info(obracun_datoteke)").all().map(column => column.name);

@@ -205,10 +205,11 @@ async function saveMonthlyCalculation(event) {
         if (!response.ok || !data.success) throw new Error(data.error || "Shranjevanje ni uspelo.");
 
         showMessage("Mesečni obračun je bil uspešno shranjen.", "success");
-        // Redirect to admin monthly calculations list after successful save.
+        setChangeStatus("Mesečni obračun je bil uspešno shranjen.");
+        // Return to the previous page after successful save.
         setTimeout(() => {
-            window.location.href = "/admin/mesecniObracun";
-        }, 200);
+            goBackAfterChange("/admin/mesecniObracun");
+        }, 500);
     } catch (error) {
         showMessage(error.message);
     }

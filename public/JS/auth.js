@@ -1,6 +1,72 @@
 // LOGIN AND LOGOUT LOGIC
+function setChangeStatus(message, type = "success") {
+    sessionStorage.setItem("changeStatus", JSON.stringify({
+        message,
+        type
+    }));
+}
 
+function showChangeStatus() {
+    const storedStatus = sessionStorage.getItem("changeStatus");
+    if (!storedStatus) return;
 
+    sessionStorage.removeItem("changeStatus");
+
+    try {
+        const status = JSON.parse(storedStatus);
+        const toast = document.createElement("div");
+        toast.className = `change-status-toast ${status.type === "error" ? "error" : "success"}`;
+        toast.setAttribute("role", "status");
+        toast.setAttribute("aria-live", "polite");
+        toast.textContent = status.message;
+        document.body.appendChild(toast);
+
+        setTimeout(() => toast.classList.add("visible"), 10);
+        setTimeout(() => {
+            toast.classList.remove("visible");
+            setTimeout(() => toast.remove(), 300);
+        }, 650);
+    } catch (_) {
+        sessionStorage.removeItem("changeStatus");
+    }
+}
+
+document.addEventListener("DOMContentLoaded", showChangeStatus);
+
+function goBackAfterChange(fallbackUrl) {
+    const savedReturnUrl = sessionStorage.getItem("changeReturnUrl");
+    sessionStorage.removeItem("changeReturnUrl");
+
+    if (savedReturnUrl) {
+        try {
+            const savedUrl = new URL(savedReturnUrl, window.location.origin);
+            if (savedUrl.origin === window.location.origin &&
+                savedUrl.pathname !== window.location.pathname) {
+                window.location.href = savedUrl.href;
+                return;
+            }
+        } catch (_) {
+            // Invalid saved URL: use document referrer or fallback.
+        }
+    }
+
+    const referrer = document.referrer;
+
+    if (referrer) {
+        try {
+            const previousUrl = new URL(referrer);
+            if (previousUrl.origin === window.location.origin &&
+                previousUrl.pathname !== window.location.pathname) {
+                window.location.href = previousUrl.href;
+                return;
+            }
+        } catch (_) {
+            // Invalid referrer: use the supplied fallback.
+        }
+    }
+
+    window.location.href = fallbackUrl;
+}
 
 // LOGIN SECTION
 
@@ -48,11 +114,11 @@ if (loginForm) {
 
                 // Check if user logged in with admin credidentals.
                 if (data.admin) {
-                    window.location.href = "/admin";
+                    window.location.href = data.redirectTo || "/admin";
 
                 // Check if user logged in with non-admin credidentals.
                 } else {
-                    window.location.href = "/index";
+                    window.location.href = data.redirectTo || "/index";
                 }
             
             // If login was unsuccessful, display a message.

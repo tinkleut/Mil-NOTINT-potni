@@ -324,6 +324,7 @@ function restoreReceiptAttachments(attachments, receiptIds) {
 // DEFINE SERVER PORT
 // Port on which the localhost will run the website.
 const PORT = 3000;
+const APP_BASE_URL = "http://hr.corp.milsistemika.com:3000";
 
 // CONFIGURE EXPRESS SESSION MANAGEMENT
 // Set up session handling with secure cookie settings.
@@ -358,10 +359,18 @@ app.use("/adminJS", express.static("private/JS"));
 
 // LOGIN PROTECTION MIDDLEWARE
 // Redirect unauthenticated users back to login page.
+function redirectToLogin(req, res) {
+    if (req.method === "GET" && !req.path.startsWith("/api/") && req.path !== "/login") {
+        req.session.returnTo = req.originalUrl;
+    }
+
+    return res.redirect("/login");
+}
+
 function requireLogin(req, res, next) {
 
     if (!req.session.userId) {
-        return res.redirect("/login");
+        return redirectToLogin(req, res);
     }
 
     if (req.session.role !== "zaposleni") {
@@ -383,7 +392,7 @@ function requireTravelOrderSession(req, res, next) {
 function requireAdmin(req, res, next) {
     // Check if user is authenticated.
     if (!req.session.userId) {
-        return res.redirect("/login");
+        return redirectToLogin(req, res);
     }
 
     // Check if user has admin role.
@@ -607,20 +616,36 @@ app.post("/login", async (req, res) => {
     req.session.userId = user.id;
     req.session.username = user.username;
     req.session.role = user.role;
+    const defaultRedirect = user.role === "admin" ? "/admin" : "/index";
+    const requestedRedirect = req.session.returnTo;
+    delete req.session.returnTo;
+    const isAdminRedirect = typeof requestedRedirect === "string" &&
+        /^\/admin(?:\/|$)/.test(requestedRedirect);
+    const redirectTo = typeof requestedRedirect === "string" &&
+        requestedRedirect.startsWith("/") &&
+        !requestedRedirect.startsWith("//") &&
+        !requestedRedirect.includes("\\") &&
+        !requestedRedirect.startsWith("/api/") &&
+        requestedRedirect !== "/login" &&
+        (user.role === "admin" ? isAdminRedirect : !isAdminRedirect)
+        ? requestedRedirect
+        : defaultRedirect;
 
     // Return different response based on user role (admin or regular user).
     if (user.role === "admin") {
         return res.json({
             success: true,
             message: "Admin login successful",
-            admin: true
+            admin: true,
+            redirectTo
         })
     }
 
     return res.json({
         success: true,
         message: "Login successful!",
-        admin: false
+        admin: false,
+        redirectTo
     });
 });
 
@@ -1008,20 +1033,32 @@ app.post("/api/travel_order", requireTravelOrderSession, upload.array("potni_nal
 
         if (Number(mesecni) === 1) {
             if (req.session.role === "admin") {
-                await monthlyOrderCreatedByAdmin({ displayId, traveler });
+                await monthlyOrderCreatedByAdmin({
+                    displayId, orderId: result.lastInsertRowid, orderUserId: userId,
+                    baseUrl: APP_BASE_URL, traveler
+                });
             } else {
                 await monthlyOrderCreated({
                     displayId,
+                    orderId: result.lastInsertRowid,
+                    orderUserId: userId,
+                    baseUrl: APP_BASE_URL,
                     traveler,
                     actor: getLoggedInUser(req),
                     order: req.body,
                 });
             }
         } else if (req.session.role === "admin") {
-            await orderCreatedByAdmin({ displayId, traveler });
+            await orderCreatedByAdmin({
+                displayId, orderId: result.lastInsertRowid, orderUserId: userId,
+                baseUrl: APP_BASE_URL, traveler
+            });
         } else {
             await orderCreated({
                 displayId,
+                orderId: result.lastInsertRowid,
+                orderUserId: userId,
+                baseUrl: APP_BASE_URL,
                 traveler,
                 actor: getLoggedInUser(req),
                 order: req.body,
@@ -1727,7 +1764,11 @@ app.put("/api/edit_travel_order/:orderId", requireLogin, async (req, res) => {
                 : orderUpdated;
             await notifyOrderUpdated({
                 displayId: existingOrder.display_id,
+                orderId: existingOrder.id,
+                orderUserId: existingOrder.user_id,
+                baseUrl: APP_BASE_URL,
                 traveler: {
+                    id: existingOrder.user_id,
                     ime: existingOrder.traveler_ime,
                     priimek: existingOrder.traveler_priimek,
                     email: existingOrder.traveler_email,
@@ -1884,7 +1925,7 @@ app.post("/api/mesecni_obracun/save/:id", requireLogin, upload.any(), async (req
     try {
         // Fetch monthly travel order to verify ownership and get basic details.
         const order = db.prepare(`
-            SELECT pn.id, pn.display_id, pn.lokacija_odhoda, pn.datum_odhoda, pn.datum_prihoda,
+            SELECT pn.id, pn.user_id, pn.display_id, pn.lokacija_odhoda, pn.datum_odhoda, pn.datum_prihoda,
                    u.ime, u.priimek, u.email
             FROM potni_nalogi pn
             JOIN users u ON u.id = pn.user_id
@@ -2002,6 +2043,9 @@ app.post("/api/mesecni_obracun/save/:id", requireLogin, upload.any(), async (req
         const totalSaved = saveMonthly();
         await monthlyObracunUpdated({
             displayId: order.display_id,
+            orderId: order.id,
+            orderUserId: order.user_id,
+            baseUrl: APP_BASE_URL,
             traveler: order,
             actor: getLoggedInUser(req),
             changedBy: "user",
@@ -2102,7 +2146,7 @@ app.post("/api/admin/mesecni_obracun/save/:id", requireAdmin, upload.any(), asyn
     try {
         // Fetch monthly travel order to verify it exists.
         const order = db.prepare(`
-            SELECT pn.id, pn.display_id, pn.datum_odhoda, pn.mesecni,
+            SELECT pn.id, pn.user_id, pn.display_id, pn.datum_odhoda, pn.mesecni,
                    u.ime, u.priimek, u.email
             FROM potni_nalogi pn
             JOIN users u ON u.id = pn.user_id
@@ -2233,6 +2277,9 @@ app.post("/api/admin/mesecni_obracun/save/:id", requireAdmin, upload.any(), asyn
         const totalSaved = saveMonthly();
         await monthlyObracunUpdated({
             displayId: order.display_id,
+            orderId: order.id,
+            orderUserId: order.user_id,
+            baseUrl: APP_BASE_URL,
             traveler: order,
             changedBy: "admin",
         });
@@ -2314,7 +2361,7 @@ app.post("/api/obracun/save/:id", requireLogin,  upload.any(), async (req, res) 
         // Extract travel order ID from URL parameters.
         const potni_nalog_id = req.params.id;
         const notificationOrder = db.prepare(`
-            SELECT pn.id, pn.display_id, pn.mesecni, u.ime, u.priimek, u.email
+            SELECT pn.id, pn.user_id, pn.display_id, pn.mesecni, u.ime, u.priimek, u.email
             FROM potni_nalogi pn
             JOIN users u ON u.id = pn.user_id
             WHERE pn.id = ?
@@ -2528,6 +2575,9 @@ app.post("/api/obracun/save/:id", requireLogin,  upload.any(), async (req, res) 
             : obracunUpdated;
         await notifyObracunUpdated({
             displayId: notificationOrder.display_id,
+            orderId: notificationOrder.id,
+            orderUserId: notificationOrder.user_id,
+            baseUrl: APP_BASE_URL,
             traveler: notificationOrder,
             actor: getLoggedInUser(req),
             changedBy: "user",
@@ -2704,7 +2754,11 @@ app.put("/api/admin/edit_travel_order/:id", requireAdmin, async (req, res) => {
                 : orderUpdated;
             await notifyOrderUpdated({
                 displayId: existingOrder.display_id,
+                orderId: existingOrder.id,
+                orderUserId: existingOrder.user_id,
+                baseUrl: APP_BASE_URL,
                 traveler: {
+                    id: existingOrder.user_id,
                     ime: existingOrder.traveler_ime,
                     priimek: existingOrder.traveler_priimek,
                     email: existingOrder.traveler_email,
@@ -2760,7 +2814,11 @@ app.post("/api/admin/all_travel_orders/:id/approve", requireAdmin, async (req, r
             : orderApproved;
         await notifyApproved({
             displayId: order.display_id,
+            orderId: order.id,
+            orderUserId: order.user_id,
+            baseUrl: APP_BASE_URL,
             traveler: {
+                id: order.user_id,
                 ime: order.traveler_ime,
                 priimek: order.traveler_priimek,
                 email: order.traveler_email,
@@ -2823,7 +2881,11 @@ app.post("/api/admin/all_travel_orders/:id/disapprove", requireAdmin, async (req
             : orderDisapproved;
         await notifyDisapproved({
             displayId: order.display_id,
+            orderId: order.id,
+            orderUserId: order.user_id,
+            baseUrl: APP_BASE_URL,
             traveler: {
+                id: order.user_id,
                 ime: order.traveler_ime,
                 priimek: order.traveler_priimek,
                 email: order.traveler_email,
@@ -4126,7 +4188,11 @@ app.post("/api/admin/all_travel_orders/:id/end_order", requireAdmin, async (req,
             : orderCompleted;
         await notifyOrderCompleted({
             displayId: order.display_id,
+            orderId: order.id,
+            orderUserId: order.user_id,
+            baseUrl: APP_BASE_URL,
             traveler: {
+                id: order.user_id,
                 ime: order.traveler_ime,
                 priimek: order.traveler_priimek,
                 email: order.traveler_email,
@@ -4390,7 +4456,7 @@ app.post("/api/admin/obracun/save/:id", requireAdmin,  upload.any(), async (req,
         // Extract travel order ID from URL parameters.
         const potni_nalog_id = req.params.id;
         const notificationOrder = db.prepare(`
-            SELECT pn.id, pn.display_id, pn.mesecni, u.ime, u.priimek, u.email
+            SELECT pn.id, pn.user_id, pn.display_id, pn.mesecni, u.ime, u.priimek, u.email
             FROM potni_nalogi pn
             JOIN users u ON u.id = pn.user_id
             WHERE pn.id = ?
@@ -4598,6 +4664,9 @@ app.post("/api/admin/obracun/save/:id", requireAdmin,  upload.any(), async (req,
             : obracunUpdated;
         await notifyObracunUpdated({
             displayId: notificationOrder.display_id,
+            orderId: notificationOrder.id,
+            orderUserId: notificationOrder.user_id,
+            baseUrl: APP_BASE_URL,
             traveler: notificationOrder,
             changedBy: "admin",
         });
@@ -4847,6 +4916,9 @@ app.post("/api/admin/obracun/end/:id", requireAdmin, upload.any(), async (req, r
             : orderCompleted;
         await notifyOrderCompleted({
             displayId: notificationOrder.display_id,
+            orderId: notificationOrder.id,
+            orderUserId: notificationOrder.user_id,
+            baseUrl: APP_BASE_URL,
             traveler: notificationOrder,
             changedBy: "admin",
         });
@@ -5256,7 +5328,155 @@ app.post("/api/admin/dodaj_dnevnico", requireAdmin, (req, res) => {
 });
 
 
-// FUNCTION FOR COUNTING ALL USERS
+// PROJECT CATALOG API
+app.get("/api/projects", requireTravelOrderSession, (req, res) => {
+    try {
+        const projects = db.prepare(`
+            SELECT id, name
+            FROM projects
+            ORDER BY name COLLATE NOCASE
+        `).all();
+
+        res.json(projects);
+    } catch (error) {
+        console.error("Napaka pri pridobivanju projektov:", error);
+        res.status(500).json({ message: "Projektov ni mogoče pridobiti." });
+    }
+});
+
+app.get("/api/admin/projects", requireAdmin, (req, res) => {
+    try {
+        const projects = db.prepare(`
+            SELECT id, name
+            FROM projects
+            ORDER BY name COLLATE NOCASE
+        `).all();
+
+        res.json(projects);
+    } catch (error) {
+        console.error("Napaka pri pridobivanju projektov:", error);
+        res.status(500).json({ message: "Projektov ni mogoče pridobiti." });
+    }
+});
+
+app.post("/api/admin/projects", requireAdmin, (req, res) => {
+    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+    if (!name || name.length > 120 || /[\u0000-\u001f\u007f]/.test(name)) {
+        return res.status(400).json({
+            success: false,
+            message: "Ime projekta mora vsebovati od 1 do 120 znakov."
+        });
+    }
+
+    try {
+        const result = db.prepare("INSERT INTO projects (name) VALUES (?)").run(name);
+        res.status(201).json({
+            success: true,
+            message: "Projekt je bil uspešno dodan.",
+            projectId: result.lastInsertRowid
+        });
+    } catch (error) {
+        if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
+            return res.status(409).json({
+                success: false,
+                message: "Projekt s tem imenom že obstaja."
+            });
+        }
+
+        console.error("Napaka pri dodajanju projekta:", error);
+        res.status(500).json({
+            success: false,
+            message: "Projekta ni mogoče dodati."
+        });
+    }
+});
+
+app.put("/api/admin/projects/:projectId", requireAdmin, (req, res) => {
+    const projectId = Number(req.params.projectId);
+    if (!Number.isSafeInteger(projectId) || projectId < 1) {
+        return res.status(400).json({
+            success: false,
+            message: "ID projekta ni veljaven."
+        });
+    }
+
+    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+    if (!name || name.length > 120 || /[\u0000-\u001f\u007f]/.test(name)) {
+        return res.status(400).json({
+            success: false,
+            message: "Ime projekta mora vsebovati od 1 do 120 znakov."
+        });
+    }
+
+    try {
+        const renameProject = db.transaction(() => {
+            const project = db.prepare("SELECT name FROM projects WHERE id = ?").get(projectId);
+            if (!project) return false;
+
+            db.prepare("UPDATE projects SET name = ? WHERE id = ?").run(name, projectId);
+            db.prepare("UPDATE potni_nalogi SET vrsta_projekta = ? WHERE vrsta_projekta = ?")
+                .run(name, project.name);
+            return true;
+        });
+
+        if (!renameProject()) {
+            return res.status(404).json({
+                success: false,
+                message: "Projekt ne obstaja."
+            });
+        }
+
+        res.json({
+            success: true,
+            message: "Projekt in povezani potni nalogi so bili uspešno posodobljeni."
+        });
+    } catch (error) {
+        if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
+            return res.status(409).json({
+                success: false,
+                message: "Projekt s tem imenom že obstaja."
+            });
+        }
+
+        console.error("Napaka pri posodabljanju projekta:", error);
+        res.status(500).json({
+            success: false,
+            message: "Projekta ni mogoče posodobiti."
+        });
+    }
+});
+
+app.delete("/api/admin/projects/:projectId", requireAdmin, (req, res) => {
+    const projectId = Number(req.params.projectId);
+    if (!Number.isSafeInteger(projectId) || projectId < 1) {
+        return res.status(400).json({
+            success: false,
+            message: "ID projekta ni veljaven."
+        });
+    }
+
+    try {
+        const result = db.prepare("DELETE FROM projects WHERE id = ?").run(projectId);
+        if (result.changes === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Projekt ne obstaja."
+            });
+        }
+
+        res.json({
+            success: true,
+            message: "Projekt je bil uspešno izbrisan."
+        });
+    } catch (error) {
+        console.error("Napaka pri brisanju projekta:", error);
+        res.status(500).json({
+            success: false,
+            message: "Projekta ni mogoče izbrisati."
+        });
+    }
+});
+
 app.get("/api/admin/admin-email", requireAdmin, (req, res) => {
     res.json({ adminEmail: process.env.ADMIN_EMAIL || "" });
 });
@@ -5316,6 +5536,7 @@ app.put("/api/admin/admin-email", requireAdmin, (req, res) => {
     }
 });
 
+// FUNCTION FOR COUNTING ALL USERS
 app.get("/api/admin/count_users", requireAdmin, async (req, res) => {
     try {
         const totalResults = db.prepare(`
@@ -5328,10 +5549,16 @@ app.get("/api/admin/count_users", requireAdmin, async (req, res) => {
             FROM users
             WHERE role = 'admin'
         `).get();
+        const totalEmployees = db.prepare(`
+            SELECT COUNT(*) AS zaposleni
+            FROM users
+            WHERE role = 'zaposleni'
+        `).get();
 
         res.json({
             total: totalResults.total,
-            admins: totalAdmins.admins
+            admins: totalAdmins.admins,
+            zaposleni: totalEmployees.zaposleni
         });
     } catch (error) {
         console.error(error);
@@ -5562,7 +5789,7 @@ cron.schedule('* * * * *', async () => {
         const updateStatuses = db.transaction(() => {
             const transitions = [];
             const selectOrders = (condition, date) => db.prepare(`
-                SELECT pn.id, pn.display_id, pn.mesecni, pn.status,
+                SELECT pn.id, pn.user_id, pn.display_id, pn.mesecni, pn.status,
                        u.ime, u.priimek, u.email
                 FROM potni_nalogi pn
                 JOIN users u ON u.id = pn.user_id
@@ -5617,7 +5844,11 @@ cron.schedule('* * * * *', async () => {
 
             const result = await orderStatusChanged({
                 displayId: transition.display_id,
+                orderId: transition.id,
+                orderUserId: transition.user_id,
+                baseUrl: APP_BASE_URL,
                 traveler: {
+                    id: transition.user_id,
                     ime: transition.ime,
                     priimek: transition.priimek,
                     email: transition.email,

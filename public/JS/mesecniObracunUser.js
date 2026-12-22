@@ -173,6 +173,10 @@ async function saveMonthlyCalculation(event) {
         const data = await response.json();
         if (!response.ok || !data.success) throw new Error(data.error || "Shranjevanje ni uspelo.");
         showMessage("Mesečni obračun je bil uspešno shranjen.", "success");
+        setChangeStatus("Mesečni obračun je bil uspešno shranjen.");
+        setTimeout(() => {
+            goBackAfterChange("/mojiMesecniPotniNalogi");
+        }, 500);
     } catch (error) {
         showMessage(error.message);
     }

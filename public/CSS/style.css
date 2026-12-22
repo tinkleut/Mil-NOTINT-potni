@@ -648,6 +648,38 @@ body {
     color: #059669;
 }
 
+.change-status-toast {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 9999;
+    max-width: 420px;
+    padding: 14px 18px;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    font-weight: 600;
+    opacity: 0;
+    transform: translateY(-12px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.change-status-toast.visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.change-status-toast.success {
+    background: #d4edda;
+    border: 1px solid #b7dfb7;
+    color: #155724;
+}
+
+.change-status-toast.error {
+    background: #f8d7da;
+    border: 1px solid #f1b8bf;
+    color: #721c24;
+}
+
 .travel-order.status-not-paid {
     border-left-color: #a78bfa;
 }
@@ -1641,4 +1673,247 @@ footer p + p {
 
 .travel-order.status-completed:hover {
     box-shadow: 0 12px 40px rgba(156, 163, 175, 0.15);
+}
+
+/* Admin settings page */
+.main-content.nadrejeni-main {
+    display: flex;
+    width: 100%;
+    max-width: 1100px;
+    min-height: calc(100vh - 300px);
+    margin: 2rem auto;
+    padding: 0 1rem;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.nadrejeni-main > section.order,
+.nadrejeni-main section.order section.order {
+    width: 100%;
+    padding: 1.5rem;
+    background: #fffdfa;
+    border: 1px solid #d4b896;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+}
+
+.nadrejeni-main section.order section.order {
+    padding: 1.25rem;
+}
+
+.nadrejeni-main details > summary {
+    cursor: pointer;
+}
+
+.nadrejeni-main details[open] > summary {
+    margin-bottom: 1.5rem;
+}
+
+.nadrejeni-main details > summary .page-title {
+    width: 100%;
+    margin: 0;
+    padding: 2rem;
+    background: #fffdfa;
+    border: 1px solid #d4b896;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+}
+
+.nadrejeni-main .page-title h2,
+.nadrejeni-main .page-title1 h2 {
+    margin: 0 0 0.5rem;
+    color: #0f172a;
+    font-size: 1.7rem;
+    font-weight: 700;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.nadrejeni-main .page-title p,
+.nadrejeni-main .page-title1 p {
+    margin: 0;
+    color: #64748b;
+    font-size: 0.95rem;
+    letter-spacing: 0;
+}
+
+.nadrejeni-main .page-title > div:last-child {
+    flex-shrink: 0;
+}
+
+.nadrejeni-main .page-title1 {
+    margin-bottom: 1.25rem;
+}
+
+.nadrejeni-main .nadrejeni-statistics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.nadrejeni-main .nadrejeni-card {
+    padding: 0.8rem 1rem;
+    background: #fffdfa;
+    border: 1px solid #e5d9cc;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.nadrejeni-main .nadrejeni-card h3 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 0.9rem;
+}
+
+.nadrejeni-main .stat-number {
+    margin: 0.2rem 0;
+    color: #0f172a;
+    font-size: 1.6rem;
+    line-height: 1.2;
+}
+
+.nadrejeni-main .nadrejeni-card span {
+    color: #64748b;
+    font-size: 0.78rem;
+}
+
+.nadrejeni-main .table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #e5d9cc;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.nadrejeni-main .table-wrapper table {
+    width: 100%;
+    border: 0;
+    border-collapse: collapse;
+    color: #1e293b;
+    font-size: 0.85rem;
+}
+
+.nadrejeni-main .table-wrapper thead {
+    background: #f5f0e8;
+}
+
+.nadrejeni-main .table-wrapper th {
+    padding: 0.5rem 0.75rem;
+    border: 0;
+    border-bottom: 1px solid #e5d9cc;
+    color: #0f172a;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-align: left;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+}
+
+.nadrejeni-main .table-wrapper td {
+    padding: 0.4rem 0.75rem;
+    border: 0;
+    border-bottom: 1px solid #e5d9cc;
+    color: #1e293b;
+    line-height: 1.3;
+    vertical-align: middle;
+}
+
+.nadrejeni-main .table-wrapper tbody tr:nth-child(even) {
+    background: #faf8f4;
+}
+
+.nadrejeni-main .table-wrapper tbody tr:hover {
+    background: #f3ede4;
+}
+
+.nadrejeni-main .table-wrapper tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.nadrejeni-main .table-wrapper th.action-column,
+.nadrejeni-main .table-wrapper td.action-column {
+    width: 1%;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.nadrejeni-main .table-wrapper .login-button {
+    width: auto;
+    min-height: 34px;
+    margin: 0;
+    padding: 6px 12px;
+    font-size: 12px;
+}
+
+.nadrejeni-main #projects-tbody .btn {
+    min-height: 34px;
+    margin: 2px;
+    padding: 6px 10px;
+    font-size: 12px;
+}
+
+.nadrejeni-main #projects-tbody .btn-secondary {
+    background: #fff;
+    border: 1px solid #e5d9cc;
+    color: #1e293b;
+    box-shadow: none;
+}
+
+.nadrejeni-main #admin-email-form label {
+    display: block;
+    margin-bottom: 0.4rem;
+    color: #1e293b;
+    font-weight: 700;
+}
+
+.nadrejeni-main #admin-email-form input,
+.nadrejeni-main #project-name {
+    width: 100%;
+    min-height: 48px;
+    padding: 0.75rem 1rem;
+    border: 1px solid #d4b896;
+    border-radius: 12px;
+    background: #fff;
+    color: #1e293b;
+    font-size: 1rem;
+}
+
+.nadrejeni-main #admin-email-form button,
+.nadrejeni-main #project-form > button {
+    width: 100%;
+    margin-top: 0.5rem;
+}
+
+.nadrejeni-main #project-form h3,
+.nadrejeni-main #projects h3 {
+    margin: 0 0 0.5rem;
+    color: #0f172a;
+}
+
+.nadrejeni-main .form-hint {
+    margin: 0 0 0.75rem;
+    color: #64748b;
+}
+
+@media (max-width: 768px) {
+    .main-content.nadrejeni-main {
+        margin: 1.5rem auto;
+        padding: 0 0.75rem;
+        gap: 1rem;
+    }
+
+    .nadrejeni-main > section.order,
+    .nadrejeni-main section.order section.order {
+        padding: 1rem;
+    }
+
+    .nadrejeni-main details > summary .page-title {
+        padding: 1rem;
+    }
+
+    .nadrejeni-main .nadrejeni-statistics {
+        grid-template-columns: 1fr;
+    }
 }

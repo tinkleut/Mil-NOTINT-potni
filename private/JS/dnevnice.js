@@ -109,6 +109,10 @@ dnevnicaForm.addEventListener("submit", async (event) => {
             
             // Clear all form fields after successful submission.
             document.getElementById("dnevnicaForm").reset();
+            setChangeStatus(data.message || "Dnevnica je bila uspešno shranjena.");
+            setTimeout(() => {
+                goBackAfterChange("/admin/settings");
+            }, 500);
         } else {
             // Display error message from server if operation failed.
             showMessage(data.message || data.error || "Napaka pri shranjevanju");

@@ -1,212 +1,299 @@
 <!DOCTYPE html>
+
 <html lang="sl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="/CSS/style.css">
-    <title>Upravljanje uporabnikov in dnevnic</title>
-</head>
-<body>
-    <div class="container">
 
+
+<link rel="stylesheet" href="/CSS/style.css">
+
+<title>Nastavitve administracije</title>
+
+
+</head>
+
+<body>
+
+
+<div class="container">
+
+    <!-- =====================================================
+         HEADER
+    ====================================================== -->
     <header class="login-header">
+
         <div class="login-brand">
+
             <div class="header-space">
+
                 <div>
                     <img
                         src="/logo.png"
-                        alt="Logotip"
+                        alt="Logotip MIL SISTEMIKA INT"
                         class="header-logo"
                     >
                 </div>
+
                 <div>
-                    <h1>Mil Sistemika</h1>
+                    <h1>Mil Sistemika INT</h1>
                     <p>Centralno upravljanje podatkovne baze</p>
                 </div>
+
             </div>
+
         </div>
+
     </header>
 
+
+    <!-- =====================================================
+         NAVIGATION
+    ====================================================== -->
     <nav class="website-menu">
+
         <ul>
+
             <li>
-                <a href="/admin/users">Dodaj uporabnika</a>
+                <a href="/admin">
+                    Nazaj na domačo stran
+                </a>
             </li>
 
             <li>
-                <a href="/admin/dnevnice">Dodaj dnevnico</a>
+                <a href="#" id="logoutButton">
+                    Odjava
+                </a>
             </li>
 
-            <li>
-                <a href="/admin">Nazaj na domačo stran</a>
-            </li>
-
-            <li>
-                <a href="#" id="logoutButton">Odjava</a>
-            </li>
         </ul>
+
     </nav>
 
-    <main class="main-content">
 
-        <div id="alert" class="login-message"></div>
+    <!-- =====================================================
+         MAIN CONTENT
+    ====================================================== -->
+    <main class="main-content nadrejeni-main">
 
-        <section id="admin-email-settings" class="travel-order section active">
-            <div class="travel-order-header">
-                <h2>E-pošta administratorjev</h2>
-                <p>Naslovi za obvestila o potnih nalogih. Več naslovov ločite z vejico.</p>
+        <!-- Alert -->
+        <div
+            id="alert"
+            class="login-message"
+            role="alert"
+            aria-live="polite"
+        ></div>
+
+        <section class="order" aria-labelledby="admin-email-title">
+            <div class="page-title1">
+                <div>
+                    <h2 id="admin-email-title">Admin e-pošta</h2>
+                    <p>E-poštni naslov, ki ga aplikacija uporablja za pošiljanje sporočil.</p>
+                </div>
             </div>
 
-            <form id="admin-email-form" class="summary-section">
-                <div class="form-group">
-                    <label for="admin-email">E-poštni naslovi</label>
-                    <input
-                        type="text"
-                        id="admin-email"
-                        name="adminEmail"
-                        autocomplete="email"
-                        placeholder="admin@example.com"
-                    >
-                </div>
-                <button type="submit" class="login-button">Shrani admin e-pošto</button>
+            <form id="admin-email-form">
+                <label for="admin-email">E-poštni naslov</label>
+                <input
+                    type="email"
+                    id="admin-email"
+                    name="adminEmail"
+                    maxlength="254"
+                    autocomplete="email"
+                    required
+                >
+                <button type="submit" class="btn btn-primary">Shrani e-pošto</button>
             </form>
         </section>
 
-        <br>
-        <br>
+        <section id="users" class="order">
+            <details>
+                <summary>
+                    <div class="page-title">
+                        <div>
+                            <h2>👥 Uporabniki</h2>
+                            <p>
+                                Upravljanje uporabnikov, njihovih podatkov,
+                                delovnih mest ter vlog.
+                            </p>
+                        </div>
+                        <div>
+                            <button
+                                type="button"
+                                class="btn btn-primary"
+                                id="newUserButton"
+                                onclick="window.location.href='/admin/dodajUporabnika'"
+                            >
+                                + Nov uporabnik
+                            </button>
+                        </div>
+                    </div>
+                </summary>
 
-        <section id="users" class="travel-order section active">
+                <br>
 
-            <div class="travel-order-header">
-                <h2>👥 Uporabniki</h2>
-                <p>
-                    Upravljanje uporabnikov, njihovih podatkov,
-                    delovnih mest in uporabniških vlog.
-                </p>
-            </div>
-
-            <div id="users-stats" class="summary-section">
-                <h3>Pregled uporabnikov</h3>
-
-                <div class="form-row">
-
-                    <div class="form-group">
-                        <label>Skupaj uporabnikov</label>
-                        <input
-                            type="text"
-                            id="users-total"
-                            value="0"
-                            readonly
-                        >
+                <section id="users-stats" class="nadrejeni-statistics">
+                    <div class="nadrejeni-card">
+                        <h3>Skupaj uporabnikov</h3>
+                        <div id="users-total" class="stat-number">0</div>
+                        <span>Vsi uporabniki sistema</span>
                     </div>
 
-                    <div class="form-group">
-                        <label>Administratorji</label>
-                        <input
-                            type="text"
-                            id="users-admins"
-                            value="0"
-                            readonly
-                        >
+                    <div class="nadrejeni-card">
+                        <h3>Zaposleni</h3>
+                        <div id="users-zaposleni" class="stat-number">0</div>
+                        <span>Uporabniki z zaposleno vlogo</span>
                     </div>
 
-                </div>
-            </div>
+                    <div class="nadrejeni-card">
+                        <h3>Admini</h3>
+                        <div id="users-admins" class="stat-number">0</div>
+                        <span>Uporabniki z admin vlogo</span>
+                    </div>
+                </section>
 
-            <div class="table-section">
+                <br>
 
-                <div class="section-heading">
-                    <h3>Seznam uporabnikov</h3>
-                    <p>
-                        Pregled vseh uporabnikov sistema.
-                    </p>
-                </div>
+                <section class="order">
+                    <div class="page-title1">
+                        <div>
+                            <h2>Seznam uporabnikov</h2>
+                            <p>Pregled vseh uporabnikov sistema.</p>
+                        </div>
+                    </div>
 
-                <div class="table-wrapper">
-
-                    <table id="users-table">
-
-                        <thead>
-                            <tr>
-                                <th>Ime</th>
-                                <th>Priimek</th>
-                                <th>Uporabniško ime</th>
-                                <th>Prebivališče</th>
-                                <th>Delovno mesto</th>
-                                <th>Vloga</th>
-                                <th class="action-column">Uredi</th>
-                            </tr>
-                        </thead>
-
-                        <tbody id="users-tbody">
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
-            </div>
-
+                    <div class="table-wrapper">
+                        <table id="users-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Ime</th>
+                                    <th scope="col">Priimek</th>
+                                    <th scope="col">Uporabniško ime</th>
+                                    <th scope="col">Prebivališče</th>
+                                    <th scope="col">Delovno mesto</th>
+                                    <th scope="col">Vloga</th>
+                                    <th scope="col" class="action-column">Uredi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="users-tbody"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </details>
         </section>
 
-        <br>
-        <br>
+        <section id="dnevnice" class="order">
+            <details>
+                <summary>
+                    <div class="page-title">
+                        <div>
+                            <h2>💶 Dnevnice</h2>
+                            <p>Pregled in urejanje zneskov dnevnic po državah.</p>
+                        </div>
+                    </div>
+                </summary>
 
-        <section id="dnevnice" class="travel-order section">
+                <br>
 
-            <div class="travel-order-header">
-                <h2>💰 Dnevnice</h2>
-                <p>
-                    Upravljanje dnevnic glede na državo,
-                    valuto, čas bivanja in veljavnost.
-                </p>
-            </div>
+                <section class="order">
+                    <div class="page-title1">
+                        <div>
+                            <h2>Seznam dnevnic</h2>
+                            <p>Urejanje valute in zneskov za različna trajanja poti.</p>
+                        </div>
+                    </div>
 
-            <div class="table-section">
+                    <div class="table-wrapper">
+                        <table id="dnevnice-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Država</th>
+                                    <th scope="col">Valuta</th>
+                                    <th scope="col">Osnovni znesek nad 6 ur poti</th>
+                                    <th scope="col">Osnovni znesek nad 8 ur poti</th>
+                                    <th scope="col">Osnovni znesek nad 14 ur poti</th>
+                                    <th scope="col" class="action-column">Dejanja</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dnevnice-tbody"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </details>
+        </section>
 
-                <div class="section-heading">
-                    <h3>Seznam dnevnic</h3>
-                    <p>
-                        Pregled vseh trenutno vnesenih dnevnic.
-                    </p>
+        <section id="projects" class="order">
+            <details>
+                <summary>
+                    <div class="page-title">
+                        <div>
+                            <h2>🛠️ Projekti</h2>
+                            <p>Upravljanje projektov, ki so na voljo pri naročilih.</p>
+                        </div>
+                    </div>
+                </summary>
+
+                <div id="projects-message" class="form-message" role="status" aria-live="polite"></div>
+
+                <div class="form-group">
+                    <form id="project-form">
+                        <h3>Dodajanje projekta</h3>
+                        <div class="form-group">
+                            <label for="project-name">Ime projekta</label>
+                            <input
+                                type="text"
+                                id="project-name"
+                                name="projectName"
+                                maxlength="100"
+                                required
+                            >
+                        </div>
+                        <button type="submit" class="btn btn-primary">Dodaj projekt</button>
+                    </form>
                 </div>
 
-                <div class="table-wrapper">
-
-                    <table id="dnevnice-table">
-
-                        <thead>
-                            <tr>
-                                <th>Država</th>
-                                <th>Valuta</th>
-                                <th>Osnovni znesek nad 6 ur poti</th>
-                                <th>Osnovni znesek nad 8 ur poti</th>
-                                <th>Osnovni znesek nad 14ur poti</th>
-                                <th class="action-column">Uredi</th>
-                            </tr>
-                        </thead>
-
-
-                        <tbody id="dnevnice-tbody">
-
-                        </tbody>
-
-                    </table>
-
+                <div class="form-group">
+                    <h3>Obstoječi projekti</h3>
+                    <p class="form-hint">Preimenovanje projekta posodobi tudi obstoječa naročila.</p>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Projekt</th>
+                                    <th scope="col" class="action-column">Dejanja</th>
+                                </tr>
+                            </thead>
+                            <tbody id="projects-tbody"></tbody>
+                        </table>
+                    </div>
                 </div>
-
-            </div>
-
+            </details>
         </section>
 
     </main>
 
-    <footer>
-        <p>© MIL SISTEMIKA d.o.o.</p>
+
+    <!-- =====================================================
+         FOOTER
+    ====================================================== -->
+    <footer class="site-footer">
+
+        <p>
+            © MIL SISTEMIKA INT d.o.o.
+        </p>
+
     </footer>
 
-    <script src="/adminJS/settings.js"></script>
-    <script src="/JS/auth.js"></script>
+</div>
+
+
+<!-- =========================================================
+     JAVASCRIPT
+========================================================== -->
+
+<script src="/JS/auth.js"></script>
+<script src="/adminJS/settings.js"></script>
+
+
 </body>
 </html>

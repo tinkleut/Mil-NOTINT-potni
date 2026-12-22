@@ -77,10 +77,11 @@ if (passwordChange) {
                 //  Clear the form fields after successful password change
                 passwordChange.reset();
 
-                // Redirect to index page after 0.5 seconds
+                // Return to the page from which the password change was opened.
+                setChangeStatus(data.message || "Geslo je bilo uspešno spremenjeno.");
                 setTimeout(() => {
-                    window.location.href = "/index";
-                }, 1500);
+                    goBackAfterChange("/index");
+                }, 500);
             } 
 
             // Display error message returned from server.

@@ -196,10 +196,11 @@ async function saveMonthlyOrder(event) {
         }
 
         showMessage("Mesečni potni nalog je bil uspešno posodobljen.", "success");
-        // Redirect to admin monthly travel orders list after successful save.
+        setChangeStatus("Mesečni potni nalog je bil uspešno posodobljen.");
+        // Return to the previous page after successful save.
         setTimeout(() => {
-            window.location.href = "/admin/vsiMesecniPotniNalogi";
-        }, 300);
+            goBackAfterChange("/admin/vsiMesecniPotniNalogi");
+        }, 500);
     } catch (error) {
         showMessage(error.message);
     }

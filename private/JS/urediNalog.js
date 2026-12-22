@@ -78,7 +78,17 @@ async function uploadTravelOrderFiles(orderId) {
     const response = await fetch(`/api/travel_order/${orderId}/files`, { method: "POST", body: formData });
     
     // Throw error if file upload fails.
-    if (!response.ok) throw new Error("Prilogo ni bilo mogoče dodati.");
+    if (!response.ok) {
+        const responseText = await response.text();
+        let message = "Priloge ni bilo mogoče dodati.";
+        try {
+            const data = JSON.parse(responseText);
+            message = data.message || data.error || message;
+        } catch {
+            if (responseText) message = responseText;
+        }
+        throw new Error(message);
+    }
 }
 
 // LOAD ALL DATA FOR A SPECIFIC TRAVEL ORDER FROM SERVER AND POPULATE FORM FIELDS
@@ -131,7 +141,7 @@ async function loadAllDataOrder() {
         if (namen) namen.value = data.namen;
 
         const vrsta_projekta = document.getElementById("vrsta_projekta");
-        if (vrsta_projekta) vrsta_projekta.value = data.vrsta_projekta;
+        if (vrsta_projekta) window.setProjectSelection(data.vrsta_projekta);
 
         // HANDLE VEHICLE TYPE SELECTION AND DISPLAY APPROPRIATE DETAILS SECTION
         const vozilo = document.getElementById("vehicle");
@@ -313,7 +323,14 @@ form.addEventListener("submit", async (event) => {
             // Read response as text to properly handle error messages.
             const text = await response.text();
             console.error("Napaka od strežnika:", text);
-            throw new Error(`HTTP error! status: ${response.status}`);
+            let message = `Posodobitev ni uspela (HTTP ${response.status}).`;
+            try {
+                const data = JSON.parse(text);
+                message = data.message || data.error || message;
+            } catch {
+                if (text) message = text;
+            }
+            throw new Error(message);
         }
 
         // Parse the server response text.
@@ -330,6 +347,10 @@ form.addEventListener("submit", async (event) => {
             document.getElementById("message").textContent = "Potni nalog je bil uspešno posodobljen!";
             document.getElementById("message").style.color = "green";
             showMessage("Potni nalog je bil posodobljen!");
+            setChangeStatus("Potni nalog je bil posodobljen.");
+            setTimeout(() => {
+                goBackAfterChange("/admin/vsiNalogi");
+            }, 500);
         } else {
             // Display error message returned from server.
             document.getElementById("message").textContent = data.message || "Napaka";
@@ -343,7 +364,7 @@ form.addEventListener("submit", async (event) => {
         console.error("Stack:", error.stack);
 
         // Display user-friendly error message.
-        showMessage("Pri posodabljanju potnega naloga je prišlo do napake.");
+        showMessage(error.message || "Pri posodabljanju potnega naloga je prišlo do napake.");
     }
 });
 

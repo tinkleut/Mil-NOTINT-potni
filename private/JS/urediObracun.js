@@ -421,6 +421,10 @@ async function saveObracun() {
             
             // Display confirmation message.
             showCalculationMessage(`Obračun je bil uspešno shranjen. Skupaj: €${result.povzetek.skupaj}`, "success");
+            setChangeStatus(`Obračun je bil uspešno shranjen. Skupaj: €${result.povzetek.skupaj}`);
+            setTimeout(() => {
+                goBackAfterChange("/admin/obracun");
+            }, 500);
             
         } else {
             // Display error message from server if operation failed.
@@ -496,6 +500,10 @@ async function endObracun() {
             
             // Display confirmation message.
             showCalculationMessage(`Obračun je bil uspešno končan. Skupaj: €${result.povzetek.skupaj}`, "success");
+            setChangeStatus(`Obračun je bil uspešno končan. Skupaj: €${result.povzetek.skupaj}`);
+            setTimeout(() => {
+                goBackAfterChange("/admin/closed");
+            }, 500);
             
         } else {
             // Display error message from server if operation failed.

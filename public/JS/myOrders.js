@@ -4,18 +4,53 @@
 
 // Function for displaying all users travel orders
 async function loadTravelOrders() {
+    const container = document.querySelector("#travelOrders");
+    const emptyState = document.getElementById("noTravelOrders");
+    const loading = document.getElementById("loading");
+    const message = document.getElementById("message");
+
     try {
+        if (loading) {
+            loading.textContent = "Nalagam potne naloge...";
+            loading.style.display = "block";
+        }
+        if (message) {
+            message.textContent = "";
+            message.style.display = "none";
+        }
+        if (emptyState) {
+            emptyState.textContent = "";
+            emptyState.style.display = "none";
+        }
 
         // Fetch user's travel orders from the server. 
         const response = await fetch("/api/my_travel_orders");
 
         // Check if the response was successful, throw error if not.
         if (!response.ok) {
-            throw new Error("Napaka pri pridobivanju informacij o potnih nalogih...");
+            const responseText = await response.text();
+            let errorMessage = `Potnih nalogov ni mogoče naložiti (HTTP ${response.status}).`;
+            try {
+                const data = JSON.parse(responseText);
+                errorMessage = data.message || data.error || errorMessage;
+            } catch {
+                if (responseText && !responseText.trimStart().startsWith("<")) {
+                    errorMessage = responseText;
+                }
+            }
+            throw new Error(errorMessage);
         }
 
         // Parse the response as JSON to get array of travel orders.
-        const orders = await response.json();
+        let orders;
+        try {
+            orders = await response.json();
+        } catch {
+            throw new Error("Strežnik je vrnil neveljaven odgovor. Osvežite prijavo in poskusite znova.");
+        }
+        if (!Array.isArray(orders)) {
+            throw new Error("Strežnik ni vrnil seznama potnih nalogov.");
+        }
 
         // We use this to show status of travel order to user.
         const statusLabels = {
@@ -31,13 +66,28 @@ async function loadTravelOrders() {
         orders.sort((a, b) => b.id - a.id);
 
         // Get the container element where orders will be displayed.
-        const container = document.querySelector("#travelOrders");
+        if (!container) {
+            throw new Error("Na strani manjka seznam potnih nalogov.");
+        }
+
+        if (orders.length === 0) {
+            container.innerHTML = "";
+            if (emptyState) {
+                emptyState.textContent = "Trenutno nimate potnih nalogov.";
+                emptyState.style.display = "block";
+            }
+            return;
+        }
 
         // // Build HTML string to display all orders.
         let html = "";
 
         // Loop through each order and create HTML for display.
         orders.forEach(order => {
+            const status = typeof order.status === "string" && order.status
+                ? order.status
+                : "Unknown";
+            const statusClass = `status-${status.toLowerCase().replace(/\s+/g, "-")}`;
 
             // Convert date strings to Date objects for proper formatting.
             const departureDate = new Date(order.datum_odhoda);
@@ -45,10 +95,10 @@ async function loadTravelOrders() {
 
             // Build HTML card for each travel order with key information.
             html += `
-                <div class="travel-order status-${order.status.toLowerCase()}">
+                <div class="travel-order ${statusClass}">
                     <h2>${order.vrsta_projekta} <small>${order.display_id || order.id}</small></h2>
 
-                    <p><strong>Status:</strong> ${statusLabels[order.status] || order.status}</p>
+                    <p><strong>Status:</strong> ${statusLabels[status] || (status === "Unknown" ? "Neznan status" : status)}</p>
 
                     <h3>
                         <span class="label">Lokacija:</span>
@@ -83,6 +133,12 @@ async function loadTravelOrders() {
     } catch (error) {
         // Log error if fetching or displaying orders fails.
         console.error(error);
+        if (message) {
+            message.textContent = error.message || "Napaka pri pridobivanju potnih nalogov.";
+            message.style.display = "block";
+        }
+    } finally {
+        if (loading) loading.style.display = "none";
     }
 }
 

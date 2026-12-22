@@ -2,6 +2,8 @@
 
 const { sendMail } = require("./mailer");
 
+const afterHoursNotice = "Odgovor na to sporočilo ni pričakovan izven rednega delovnega časa.";
+
 function escapeHtml(value = "") {
     return String(value).replace(/[&<>"']/g, (character) => ({
         "&": "&amp;",
@@ -10,6 +12,62 @@ function escapeHtml(value = "") {
         '"': "&quot;",
         "'": "&#39;",
     })[character]);
+}
+
+function orderLink(baseUrl, orderId, orderUserId, recipient, isMonthly = false) {
+    const emptyLink = { text: "", html: "" };
+    if (orderId === undefined || orderId === null) return emptyLink;
+    const routesByRole = {
+        admin: "/admin/urediPotniNalog",
+        zaposleni: isMonthly ? "/urediMesecniPotniNalog" : "/urediNalog",
+    };
+    const path = routesByRole[recipient?.role];
+    if (!path) return emptyLink;
+    if (
+        recipient.role === "zaposleni" &&
+        (recipient.id === undefined || recipient.id === null ||
+            orderUserId === undefined || orderUserId === null ||
+            String(recipient.id) !== String(orderUserId))
+    ) {
+        return emptyLink;
+    }
+
+    if (!baseUrl) {
+        console.error("Osnovni URL aplikacije manjka za povezavo v e-pošti.");
+        return emptyLink;
+    }
+
+    try {
+        const appUrl = new URL(baseUrl);
+        if (!["http:", "https:"].includes(appUrl.protocol)) {
+            throw new Error("APP_BASE_URL mora uporabljati HTTP ali HTTPS.");
+        }
+        const url = new URL(path, appUrl.origin);
+        url.searchParams.set("id", String(orderId));
+        const href = url.toString();
+
+        return {
+            text: `\n\nOdprite potni nalog: ${href}`,
+            html: `<p><a href="${escapeHtml(href)}">Odpri potni nalog</a></p>`,
+        };
+    } catch (error) {
+        console.error("APP_BASE_URL ni veljaven:", error);
+        return emptyLink;
+    }
+}
+
+function travelerOrderLink(baseUrl, orderId, orderUserId, traveler, isMonthly = false) {
+    return orderLink(
+        baseUrl,
+        orderId,
+        orderUserId,
+        { id: traveler?.id ?? traveler?.user_id, role: "zaposleni" },
+        isMonthly
+    );
+}
+
+function adminOrderLink(baseUrl, orderId, orderUserId, isMonthly = false) {
+    return orderLink(baseUrl, orderId, orderUserId, { role: "admin" }, isMonthly);
 }
 
 function travelerName(traveler) {
@@ -70,7 +128,13 @@ async function safeSend({ to, subject, text, html, replyTo } = {}) {
         const brandedSubject = subject
             ? (subject.startsWith(subjectPrefix) ? subject : `${subjectPrefix} - ${subject}`)
             : subjectPrefix;
-        await sendMail({ to, subject: brandedSubject, text, html, replyTo });
+        await sendMail({
+            to,
+            subject: brandedSubject,
+            text: typeof text === "string" ? `${text}\n\n---\n${afterHoursNotice}` : text,
+            html: typeof html === "string" ? `${html}<hr><p>${afterHoursNotice}</p>` : html,
+            replyTo
+        });
         return true;
     } catch (error) {
         console.error(`Napaka pri pošiljanju e-pošte (${subject}):`, error);
@@ -80,23 +144,29 @@ async function safeSend({ to, subject, text, html, replyTo } = {}) {
 
 // Shared helper that sends an email notice to the traveler about an order event.
 // Used by orderCreatedByAdmin, orderApproved, orderDisapproved and more
-async function sendTravelerNotice({ displayId, traveler, subject, text }) {
+async function sendTravelerNotice({ displayId, orderId, orderUserId, baseUrl, isMonthly = false, traveler, subject, text }) {
     // subject and text are functions that build the message from the order ID.
     // Each caller passes its own wording; this helper only handles the sending.
     // traveler?.email avoids an error if traveler is missing.
+    const message = text(displayId);
+    const link = travelerOrderLink(baseUrl, orderId, orderUserId, traveler, isMonthly);
     const sent = await safeSend({
         to: traveler?.email,
         subject: subject(displayId),
-        text: text(displayId),
+        text: `${message}${link.text}`,
+        html: `<p>${escapeHtml(message)}</p>${link.html}`,
     });
     // Wrap the result so callers can merge it with other recipients' results.
     return { traveler: sent };
 }
 
 
-async function orderCreatedByAdmin({ displayId, traveler }) {
+async function orderCreatedByAdmin({ displayId, orderId, orderUserId, baseUrl, traveler }) {
     return sendTravelerNotice({
         displayId,
+        orderId,
+        orderUserId,
+        baseUrl,
         traveler,
         subject: (id) => `Potni nalog ${id} je ustvarjen`,
         text: (id) => `Admin je za vas ustvaril potni nalog ${id}. Poslano iz aplikacije Potni nalogi MIL.`,
@@ -104,10 +174,13 @@ async function orderCreatedByAdmin({ displayId, traveler }) {
 }
 
 // From admin side.
-async function orderApproved({ displayId, traveler, actor, changedBy }) {
+async function orderApproved({ displayId, orderId, orderUserId, baseUrl, traveler, actor, changedBy }) {
     if (changedBy === "admin") {
         return sendTravelerNotice({
             displayId,
+            orderId,
+            orderUserId,
+            baseUrl,
             traveler,
             subject: (id) => `Potni nalog ${id} je odobren`,
             text: (id) => `Vaš potni nalog ${id} je bil odobren. Poslano iz aplikacije Potni nalogi MIL.`,
@@ -117,10 +190,13 @@ async function orderApproved({ displayId, traveler, actor, changedBy }) {
     throw new Error(`Neznan changedBy: ${changedBy}`);
 }
 
-async function orderDisapproved({ displayId, traveler, actor, changedBy }) {
+async function orderDisapproved({ displayId, orderId, orderUserId, baseUrl, traveler, actor, changedBy }) {
     if (changedBy === "admin") {
         return sendTravelerNotice({
             displayId,
+            orderId,
+            orderUserId,
+            baseUrl,
             traveler,
             subject: (id) => `Potni nalog ${id} je zavrnjen`,
             text: (id) => `Vaš potni nalog ${id} je bil zavrnjen. Poslano iz aplikacije Potni nalogi MIL.`,
@@ -154,15 +230,16 @@ async function orderDeleted({ displayId, traveler, actor, changedBy }) {
     throw new Error(`Neznan changedBy: ${changedBy}`);
 }
 
-async function orderUpdated({ displayId, traveler, actor, changedBy, changes = [] }) {
+async function orderUpdated({ displayId, orderId, orderUserId, baseUrl, traveler, actor, changedBy, changes = [] }) {
     const formattedChanges = formatChanges(changes);
 
     if (changedBy === "admin") {
+        const link = travelerOrderLink(baseUrl, orderId, orderUserId, traveler);
         const sent = await safeSend({
             to: traveler?.email,
             subject: `Potni nalog ${displayId} je bil posodobljen`,
-            text: `Vaš potni nalog ${displayId} je bil posodobljen s strani admina.\n\nSpremembe:\n${formattedChanges.text}\n\nPoslano iz aplikacije Potni nalogi MIL.`,
-            html: `<p>Vaš potni nalog <b>${escapeHtml(displayId)}</b> je bil posodobljen s strani admina.</p><p><b>Spremembe:</b></p>${formattedChanges.html}`,
+            text: `Vaš potni nalog ${displayId} je bil posodobljen s strani admina.\n\nSpremembe:\n${formattedChanges.text}\n\nPoslano iz aplikacije Potni nalogi MIL.${link.text}`,
+            html: `<p>Vaš potni nalog <b>${escapeHtml(displayId)}</b> je bil posodobljen s strani admina.</p><p><b>Spremembe:</b></p>${formattedChanges.html}${link.html}`,
         });
 
         return { traveler: sent };
@@ -170,11 +247,13 @@ async function orderUpdated({ displayId, traveler, actor, changedBy, changes = [
 
     if (changedBy === "user") {
         // Notify every admin and let them reply directly to the employee who acted.
+        const link = adminOrderLink(baseUrl, orderId, orderUserId);
         const sent = await safeSend({
             to: adminRecipients(),
             replyTo: actor?.email,
             subject: `Potni nalog ${displayId} je bil posodobljen`,
-            text: `Zaposleni ${actorLabel(actor, traveler)} je posodobil potni nalog ${displayId}. Poslano iz aplikacije Potni nalogi MIL.`,
+            text: `Zaposleni ${actorLabel(actor, traveler)} je posodobil potni nalog ${displayId}. Poslano iz aplikacije Potni nalogi MIL.${link.text}`,
+            html: `<p>Zaposleni <b>${escapeHtml(actorLabel(actor, traveler))}</b> je posodobil potni nalog <b>${escapeHtml(displayId)}</b>.</p>${link.html}`,
         });
 
         return { admin: sent };
@@ -183,10 +262,13 @@ async function orderUpdated({ displayId, traveler, actor, changedBy, changes = [
     throw new Error(`Neznan changedBy: ${changedBy}`);
 }
 
-async function orderPaid({ displayId, traveler, actor, changedBy }) {
+async function orderPaid({ displayId, orderId, orderUserId, baseUrl, traveler, actor, changedBy }) {
     if (changedBy === "admin") {
         return sendTravelerNotice({
             displayId,
+            orderId,
+            orderUserId,
+            baseUrl,
             traveler,
             subject: (id) => `Potni nalog ${id} je bil izplačan`,
             text: (id) => `Vaš potni nalog ${id} je bil izplačan. Poslano iz aplikacije Potni nalogi MIL.`,
@@ -195,10 +277,13 @@ async function orderPaid({ displayId, traveler, actor, changedBy }) {
     throw new Error(`Neznan changedBy: ${changedBy}`);
 }
 
-async function obracunUpdated({ displayId, traveler, actor, changedBy }) {
+async function obracunUpdated({ displayId, orderId, orderUserId, baseUrl, traveler, actor, changedBy }) {
     if (changedBy === "admin") {
         return sendTravelerNotice({
             displayId,
+            orderId,
+            orderUserId,
+            baseUrl,
             traveler,
             subject: (id) => `Obračun potnega naloga ${id} je bil posodobljen`,
             text: (id) => `Vaš obračun potnega naloga ${id} je bil posodobljen s strani admina. Poslano iz aplikacije Potni nalogi MIL.`,
@@ -207,11 +292,13 @@ async function obracunUpdated({ displayId, traveler, actor, changedBy }) {
 
     if (changedBy === "user") {
         // Notify every admin and let them reply directly to the employee who acted.
+        const link = adminOrderLink(baseUrl, orderId, orderUserId);
         const sent = await safeSend({
             to: adminRecipients(),
             replyTo: actor?.email,
             subject: `Obračun potnega naloga ${displayId} je bil posodobljen`,
-            text: `Zaposleni ${actorLabel(actor, traveler)} je posodobil obračun potnega naloga ${displayId}. Poslano iz aplikacije Potni nalogi MIL.`,
+            text: `Zaposleni ${actorLabel(actor, traveler)} je posodobil obračun potnega naloga ${displayId}. Poslano iz aplikacije Potni nalogi MIL.${link.text}`,
+            html: `<p>Zaposleni <b>${escapeHtml(actorLabel(actor, traveler))}</b> je posodobil obračun potnega naloga <b>${escapeHtml(displayId)}</b>.</p>${link.html}`,
         });
 
         return { admin: sent };
@@ -220,10 +307,13 @@ async function obracunUpdated({ displayId, traveler, actor, changedBy }) {
     throw new Error(`Neznan changedBy: ${changedBy}`);
 }
 
-async function orderCompleted({ displayId, traveler, actor, changedBy }) {
+async function orderCompleted({ displayId, orderId, orderUserId, baseUrl, traveler, actor, changedBy }) {
     if (changedBy === "admin") {
         return sendTravelerNotice({
             displayId,
+            orderId,
+            orderUserId,
+            baseUrl,
             traveler,
             subject: (id) => `Potni nalog ${id} je bil zaključen in izplačan`,
             text: (id) => `Potni nalog ${id} je bil zaključen s strani admina ter uspešno izplačan. Poslano iz aplikacije Potni nalogi MIL.`,
@@ -232,48 +322,61 @@ async function orderCompleted({ displayId, traveler, actor, changedBy }) {
     throw new Error(`Neznan changedBy: ${changedBy}`);
 }
 
-async function orderStatusChanged({ displayId, traveler, fromStatus, toStatus, isMonthly = false }) {
+async function orderStatusChanged({ displayId, orderId, orderUserId, baseUrl, traveler, fromStatus, toStatus, isMonthly = false }) {
     const orderType = isMonthly ? "Mesečni potni nalog" : "Potni nalog";
+    const link = travelerOrderLink(baseUrl, orderId, orderUserId, traveler, isMonthly);
     const sent = await safeSend({
         to: traveler?.email,
         subject: `${orderType} ${displayId} ima nov status`,
-        text: `Status vašega ${orderType.toLowerCase()} ${displayId} se je samodejno spremenil iz "${fromStatus}" v "${toStatus}" zaradi datumov potovanja. Poslano iz aplikacije Potni nalogi MIL.`,
+        text: `Status vašega ${orderType.toLowerCase()} ${displayId} se je samodejno spremenil iz "${fromStatus}" v "${toStatus}" zaradi datumov potovanja. Poslano iz aplikacije Potni nalogi MIL.${link.text}`,
+        html: `<p>Status vašega ${escapeHtml(orderType.toLowerCase())} <b>${escapeHtml(displayId)}</b> se je samodejno spremenil iz "${escapeHtml(fromStatus)}" v "${escapeHtml(toStatus)}" zaradi datumov potovanja.</p>${link.html}`,
     });
 
     return { traveler: sent };
 }
 
-async function monthlyOrderCreatedByAdmin({ displayId, traveler }) {
+async function monthlyOrderCreatedByAdmin({ displayId, orderId, orderUserId, baseUrl, traveler }) {
     return sendTravelerNotice({
         displayId,
+        orderId,
+        orderUserId,
+        baseUrl,
+        isMonthly: true,
         traveler,
         subject: (id) => `Mesečni potni nalog ${id} je ustvarjen`,
         text: (id) => `Admin je za vas ustvaril mesečni potni nalog ${id}. Poslano iz aplikacije Potni nalogi MIL.`,
     });
 }
 
-async function monthlyOrderCreated({ displayId, traveler, actor, order }) {
+async function monthlyOrderCreated({ displayId, orderId, orderUserId, baseUrl, traveler, actor, order }) {
     const fullname = actorLabel(actor, traveler);
+    const adminLink = adminOrderLink(baseUrl, orderId, orderUserId, true);
+    const travelerLink = travelerOrderLink(baseUrl, orderId, orderUserId, traveler, true);
     // Send the submission notice to all admins and set the employee as the reply address.
     const admin = await safeSend({
         to: adminRecipients(),
         replyTo: actor?.email,
         subject: `Nov mesečni potni nalog ${displayId}: ${fullname}`,
-        text: `${fullname} je oddal mesečni potni nalog ${displayId}. Poslano iz aplikacije Potni nalogi MIL.`,
-        html: `<p><b>${escapeHtml(fullname)}</b> je oddal nov mesečni potni nalog <b>${escapeHtml(displayId)}</b>.</p>${orderSummaryHtml(order)}`,
+        text: `${fullname} je oddal mesečni potni nalog ${displayId}. Poslano iz aplikacije Potni nalogi MIL.${adminLink.text}`,
+        html: `<p><b>${escapeHtml(fullname)}</b> je oddal nov mesečni potni nalog <b>${escapeHtml(displayId)}</b>.</p>${orderSummaryHtml(order)}${adminLink.html}`,
     });
     const employee = await safeSend({
         to: traveler?.email,
         subject: `Mesečni potni nalog ${displayId} je prejet.`,
-        text: `Mesečni potni nalog ${displayId} je bil oddan in čaka na odobritev. Poslano iz aplikacije Potni nalogi MIL.`,
+        text: `Mesečni potni nalog ${displayId} je bil oddan in čaka na odobritev. Poslano iz aplikacije Potni nalogi MIL.${travelerLink.text}`,
+        html: `<p>Mesečni potni nalog ${escapeHtml(displayId)} je bil oddan in čaka na odobritev.</p>${travelerLink.html}`,
     });
     return { admin, traveler: employee };
 }
 
-async function monthlyOrderApproved({ displayId, traveler, actor, changedBy }) {
+async function monthlyOrderApproved({ displayId, orderId, orderUserId, baseUrl, traveler, actor, changedBy }) {
     if (changedBy === "admin") {
         return sendTravelerNotice({
             displayId,
+            orderId,
+            orderUserId,
+            baseUrl,
+            isMonthly: true,
             traveler,
             subject: (id) => `Mesečni potni nalog ${id} je odobren`,
             text: (id) => `Vaš mesečni potni nalog ${id} je bil odobren. Poslano iz aplikacije Potni nalogi MIL.`,
@@ -282,10 +385,14 @@ async function monthlyOrderApproved({ displayId, traveler, actor, changedBy }) {
     throw new Error(`Neznan changedBy: ${changedBy}`);
 }
 
-async function monthlyOrderDisapproved({ displayId, traveler, actor, changedBy }) {
+async function monthlyOrderDisapproved({ displayId, orderId, orderUserId, baseUrl, traveler, actor, changedBy }) {
     if (changedBy === "admin") {
         return sendTravelerNotice({
             displayId,
+            orderId,
+            orderUserId,
+            baseUrl,
+            isMonthly: true,
             traveler,
             subject: (id) => `Mesečni potni nalog ${id} je zavrnjen`,
             text: (id) => `Vaš mesečni potni nalog ${id} je bil zavrnjen. Poslano iz aplikacije Potni nalogi MIL.`,
@@ -319,15 +426,16 @@ async function monthlyOrderDeleted({ displayId, traveler, actor, changedBy }) {
     throw new Error(`Neznan changedBy: ${changedBy}`);
 }
 
-async function monthlyOrderUpdated({ displayId, traveler, actor, changedBy, changes = [] }) {
+async function monthlyOrderUpdated({ displayId, orderId, orderUserId, baseUrl, traveler, actor, changedBy, changes = [] }) {
     const formattedChanges = formatChanges(changes);
 
     if (changedBy === "admin") {
+        const link = travelerOrderLink(baseUrl, orderId, orderUserId, traveler, true);
         const sent = await safeSend({
             to: traveler?.email,
             subject: `Mesečni potni nalog ${displayId} je bil posodobljen`,
-            text: `Vaš mesečni potni nalog ${displayId} je bil posodobljen s strani admina.\n\nSpremembe:\n${formattedChanges.text}\n\nPoslano iz aplikacije Potni nalogi MIL.`,
-            html: `<p>Vaš mesečni potni nalog <b>${escapeHtml(displayId)}</b> je bil posodobljen s strani admina.</p><p><b>Spremembe:</b></p>${formattedChanges.html}`,
+            text: `Vaš mesečni potni nalog ${displayId} je bil posodobljen s strani admina.\n\nSpremembe:\n${formattedChanges.text}\n\nPoslano iz aplikacije Potni nalogi MIL.${link.text}`,
+            html: `<p>Vaš mesečni potni nalog <b>${escapeHtml(displayId)}</b> je bil posodobljen s strani admina.</p><p><b>Spremembe:</b></p>${formattedChanges.html}${link.html}`,
         });
 
         return { traveler: sent };
@@ -335,12 +443,13 @@ async function monthlyOrderUpdated({ displayId, traveler, actor, changedBy, chan
 
     if (changedBy === "user") {
         // Notify every admin and let them reply directly to the employee who acted.
+        const link = adminOrderLink(baseUrl, orderId, orderUserId, true);
         const sent = await safeSend({
             to: adminRecipients(),
             replyTo: actor?.email,
             subject: `Mesečni potni nalog ${displayId} je bil posodobljen`,
-            text: `Zaposleni ${actorLabel(actor, traveler)} je posodobil mesečni potni nalog ${displayId}.\n\nSpremembe:\n${formattedChanges.text}\n\nPoslano iz aplikacije Potni nalogi MIL.`,
-            html: `<p>Zaposleni <b>${escapeHtml(actorLabel(actor, traveler))}</b> je posodobil mesečni potni nalog <b>${escapeHtml(displayId)}</b>.</p><p><b>Spremembe:</b></p>${formattedChanges.html}`,
+            text: `Zaposleni ${actorLabel(actor, traveler)} je posodobil mesečni potni nalog ${displayId}.\n\nSpremembe:\n${formattedChanges.text}\n\nPoslano iz aplikacije Potni nalogi MIL.${link.text}`,
+            html: `<p>Zaposleni <b>${escapeHtml(actorLabel(actor, traveler))}</b> je posodobil mesečni potni nalog <b>${escapeHtml(displayId)}</b>.</p><p><b>Spremembe:</b></p>${formattedChanges.html}${link.html}`,
         });
 
         return { admin: sent };
@@ -349,10 +458,14 @@ async function monthlyOrderUpdated({ displayId, traveler, actor, changedBy, chan
     throw new Error(`Neznan changedBy: ${changedBy}`);
 }
 
-async function monthlyOrderPaid({ displayId, traveler, actor, changedBy }) {
+async function monthlyOrderPaid({ displayId, orderId, orderUserId, baseUrl, traveler, actor, changedBy }) {
     if (changedBy === "admin") {
         return sendTravelerNotice({
             displayId,
+            orderId,
+            orderUserId,
+            baseUrl,
+            isMonthly: true,
             traveler,
             subject: (id) => `Mesečni potni nalog ${id} je bil izplačan`,
             text: (id) => `Vaš mesečni potni nalog ${id} je bil izplačan. Poslano iz aplikacije Potni nalogi MIL.`,
@@ -361,10 +474,14 @@ async function monthlyOrderPaid({ displayId, traveler, actor, changedBy }) {
     throw new Error(`Neznan changedBy: ${changedBy}`);
 }
 
-async function monthlyObracunUpdated({ displayId, traveler, actor, changedBy }) {
+async function monthlyObracunUpdated({ displayId, orderId, orderUserId, baseUrl, traveler, actor, changedBy }) {
     if (changedBy === "admin") {
         return sendTravelerNotice({
             displayId,
+            orderId,
+            orderUserId,
+            baseUrl,
+            isMonthly: true,
             traveler,
             subject: (id) => `Obračun mesečnega potnega naloga ${id} je bil posodobljen`,
             text: (id) => `Vaš obračun mesečnega potnega naloga ${id} je bil posodobljen s strani admina. Poslano iz aplikacije Potni nalogi MIL.`,
@@ -373,11 +490,13 @@ async function monthlyObracunUpdated({ displayId, traveler, actor, changedBy }) 
 
     if (changedBy === "user") {
         // Notify every admin and let them reply directly to the employee who acted.
+        const link = adminOrderLink(baseUrl, orderId, orderUserId, true);
         const sent = await safeSend({
             to: adminRecipients(),
             replyTo: actor?.email,
             subject: `Obračun mesečnega potnega naloga ${displayId} je bil posodobljen`,
-            text: `Zaposleni ${actorLabel(actor, traveler)} je posodobil obračun mesečnega potnega naloga ${displayId}. Poslano iz aplikacije Potni nalogi MIL.`,
+            text: `Zaposleni ${actorLabel(actor, traveler)} je posodobil obračun mesečnega potnega naloga ${displayId}. Poslano iz aplikacije Potni nalogi MIL.${link.text}`,
+            html: `<p>Zaposleni <b>${escapeHtml(actorLabel(actor, traveler))}</b> je posodobil obračun mesečnega potnega naloga <b>${escapeHtml(displayId)}</b>.</p>${link.html}`,
         });
 
         return { admin: sent };
@@ -386,10 +505,14 @@ async function monthlyObracunUpdated({ displayId, traveler, actor, changedBy }) 
     throw new Error(`Neznan changedBy: ${changedBy}`);
 }
 
-async function monthlyOrderCompleted({ displayId, traveler, actor, changedBy }) {
+async function monthlyOrderCompleted({ displayId, orderId, orderUserId, baseUrl, traveler, actor, changedBy }) {
     if (changedBy === "admin") {
         return sendTravelerNotice({
             displayId,
+            orderId,
+            orderUserId,
+            baseUrl,
+            isMonthly: true,
             traveler,
             subject: (id) => `Mesečni potni nalog ${id} je bil zaključen in izplačan`,
             text: (id) => `Mesečni potni nalog ${id} je bil zaključen s strani admina in uspešno izplačan. Poslano iz aplikacije Potni nalogi MIL.`,
@@ -431,21 +554,24 @@ async function userInfoChanged({ traveler, actor, changedBy, changes = [] }) {
 }
 
 
-async function orderCreated({ displayId, traveler, actor, order }) {
+async function orderCreated({ displayId, orderId, orderUserId, baseUrl, traveler, actor, order }) {
     const fullname = actorLabel(actor, traveler);
-    const message = `${fullname} je oddal potni nalog ${displayId}. Poslano iz aplikacije Potni nalogi MIL.`;
+    const adminLink = adminOrderLink(baseUrl, orderId, orderUserId);
+    const travelerLink = travelerOrderLink(baseUrl, orderId, orderUserId, traveler);
+    const message = `${fullname} je oddal potni nalog ${displayId}. Poslano iz aplikacije Potni nalogi MIL.${adminLink.text}`;
     // Send the submission notice to all admins and set the employee as the reply address.
     const admin = await safeSend({
         to: adminRecipients(),
         replyTo: actor?.email,
         subject: `Nov potni nalog ${displayId}: ${fullname}`,
         text: message,
-        html: `<p><b>${escapeHtml(fullname)}</b> je oddal nov potni nalog <b>${escapeHtml(displayId)}</b>.</p>${orderSummaryHtml(order)}`,
+        html: `<p><b>${escapeHtml(fullname)}</b> je oddal nov potni nalog <b>${escapeHtml(displayId)}</b>.</p>${orderSummaryHtml(order)}${adminLink.html}`,
     });
     const employee = await safeSend({
         to: traveler?.email,
         subject: `Potni nalog ${displayId} je prejet.`,
-        text: `Potni nalog ${displayId} je bil oddan in čaka na odobritev. Poslano iz aplikacije Potni nalogi MIL.`,
+        text: `Potni nalog ${displayId} je bil oddan in čaka na odobritev. Poslano iz aplikacije Potni nalogi MIL.${travelerLink.text}`,
+        html: `<p>Potni nalog ${escapeHtml(displayId)} je bil oddan in čaka na odobritev.</p>${travelerLink.html}`,
     });
     return { admin, traveler: employee };
 }

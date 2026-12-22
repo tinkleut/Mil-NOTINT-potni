@@ -129,9 +129,10 @@ userForm.addEventListener("submit", async (event) => {
             document.getElementById("message").style.color = "green";
             
             userForm.reset();
+            setChangeStatus(message);
             setTimeout(() => {
                 window.location.href = "/admin/settings";
-            }, 750);
+            }, 500);
         } else {
             // Display error message from server if operation failed.
             document.getElementById("message").textContent = data.message || "Napaka pri shranjevanju";

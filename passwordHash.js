@@ -1,7 +1,5 @@
-const Database = require("better-sqlite3");
 const bcrypt = require("bcrypt");
-
-const db = new Database("./potniNalogiDatabase.db");
+const { db } = require("./private/JS/potniNalogDatabase");
 
 const users = db
     .prepare("SELECT id, geslo FROM users")

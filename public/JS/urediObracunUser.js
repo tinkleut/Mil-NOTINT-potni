@@ -357,6 +357,10 @@ async function saveObracun() {
             `;
             
             alert(`✅ Obračun je bil uspešno shranjen!\n\nSKUPAJ: €${result.povzetek.skupaj}`);
+            setChangeStatus(`Obračun je bil uspešno shranjen. Skupaj: €${result.povzetek.skupaj}`);
+            setTimeout(() => {
+                goBackAfterChange("/mojiNalogi");
+            }, 500);
             
         } else {
             messageDiv.innerHTML = `

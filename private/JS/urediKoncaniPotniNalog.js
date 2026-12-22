@@ -52,7 +52,7 @@ async function loadAllDataOrder() {
         if (namen) namen.value = data.namen;
 
         const vrsta_projekta = document.getElementById("vrsta_projekta");
-        if (vrsta_projekta) vrsta_projekta.value = data.vrsta_projekta;
+        if (vrsta_projekta) window.setProjectSelection(data.vrsta_projekta);
 
         // Handle vehicle type dropdown and show/hide additional vehicle details.
         const vozilo = document.getElementById("vehicle");
@@ -570,9 +570,10 @@ async function shraniZakljucenNalog(event) {
         const message = document.getElementById("message");
         message.textContent = "Zaključen potni nalog in obračun sta bila uspešno posodobljena.";
         message.style.color = "green";
+        setChangeStatus("Zaključen potni nalog in obračun sta bila uspešno posodobljena.");
         setTimeout(() => {
-            window.location.replace("/admin/closed");
-        }, 1000);
+            goBackAfterChange("/admin/closed");
+        }, 500);
     } catch (error) {
         // Log error for debugging.
         console.error(error);

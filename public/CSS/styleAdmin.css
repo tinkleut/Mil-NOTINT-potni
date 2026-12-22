@@ -648,6 +648,38 @@ body {
     color: #059669;
 }
 
+.change-status-toast {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 9999;
+    max-width: 420px;
+    padding: 14px 18px;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    font-weight: 600;
+    opacity: 0;
+    transform: translateY(-12px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.change-status-toast.visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.change-status-toast.success {
+    background: #d4edda;
+    border: 1px solid #b7dfb7;
+    color: #155724;
+}
+
+.change-status-toast.error {
+    background: #f8d7da;
+    border: 1px solid #f1b8bf;
+    color: #721c24;
+}
+
 .travel-order.status-not-paid {
     border-left-color: #a78bfa;
 }

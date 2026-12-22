@@ -142,8 +142,11 @@ monthlyEditForm.addEventListener("submit", async event => {
             if (!fileResponse.ok) throw new Error("Prilog ni bilo mogoče dodati.");
         }
 
-        // Redirect to monthly travel orders list on successful save.
-        window.location.href = "/mojiMesecniPotniNalogi";
+        // Return to the previous page on successful save.
+        setChangeStatus("Mesečni potni nalog je bil uspešno posodobljen.");
+        setTimeout(() => {
+            goBackAfterChange("/mojiMesecniPotniNalogi");
+        }, 500);
     } catch (error) {
         editMessage(error.message);
     }

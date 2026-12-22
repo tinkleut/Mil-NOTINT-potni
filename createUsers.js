@@ -1,8 +1,6 @@
-const Database = require("better-sqlite3");
 const bcrypt = require("bcrypt");
 const { normalizeEmailAddress } = require("./emailUtils");
-
-const db = new Database("./potniNalogiDatabase.db");
+const { db } = require("./private/JS/potniNalogDatabase");
 
 async function createUser() {
     const email = normalizeEmailAddress(process.argv[2]);
@@ -57,8 +55,6 @@ async function createUser() {
     console.log("Username:", username);
     console.log("Password:", geslo);
     console.log("Hash:", hashedPassword);
-
-    db.close();
 }
 
 createUser()

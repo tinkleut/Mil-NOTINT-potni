@@ -68,13 +68,24 @@ async function loadAllDataOrder() {
         // Extract order ID from URL query parameter.
         const params = new URLSearchParams(window.location.search);
         const orderId = params.get("id");
+        if (!orderId) {
+            throw new Error("V povezavi manjka ID potnega naloga.");
+        }
 
         // Fetch the travel order data from server using the order ID.
         const response = await fetch(`/api/edit_travel_order/${orderId}`);
 
         // Check if the request was successful.
         if (!response.ok) {
-            throw new Error("Napaka pri pridobivanju informacij o potnem nalogu...");
+            const responseText = await response.text();
+            let errorMessage = `Potnega naloga ni mogoče naložiti (HTTP ${response.status}).`;
+            try {
+                const data = JSON.parse(responseText);
+                errorMessage = data.message || data.error || errorMessage;
+            } catch {
+                if (responseText) errorMessage = responseText;
+            }
+            throw new Error(errorMessage);
         }
 
         // Parse response to get travel order data
@@ -110,7 +121,7 @@ async function loadAllDataOrder() {
         if (namen) namen.value = data.namen;
 
         const vrsta_projekta = document.getElementById("vrsta_projekta");
-        if (vrsta_projekta) vrsta_projekta.value = data.vrsta_projekta;
+        if (vrsta_projekta) window.setProjectSelection(data.vrsta_projekta);
 
         const vozilo = document.getElementById("vehicle");
         const carDetails = document.getElementById("carDetails");
@@ -290,9 +301,16 @@ form.addEventListener("submit", async (event) => {
 
         // If response status indicates error, read response as text for debuggin.
         if (!response.ok) {
-            const text = await response.text(); // Preberi kot TEXT, ne JSON
-            console.error("Napaka od strežnika:", text);
-            throw new Error(`HTTP error! status: ${response.status}`);
+            const responseText = await response.text();
+            console.error("Napaka od strežnika:", responseText);
+            let errorMessage = `Posodobitev ni uspela (HTTP ${response.status}).`;
+            try {
+                const data = JSON.parse(responseText);
+                errorMessage = data.message || data.error || errorMessage;
+            } catch {
+                if (responseText) errorMessage = responseText;
+            }
+            throw new Error(errorMessage);
         }
 
         // Parse successful response as JSON.
@@ -303,6 +321,10 @@ form.addEventListener("submit", async (event) => {
             // Display success message if update was successful.
             document.getElementById("message").textContent = "Potni nalog je bil uspešno posodobljen!";
             document.getElementById("message").style.color = "green";
+            setChangeStatus("Potni nalog je bil uspešno posodobljen.");
+            setTimeout(() => {
+                goBackAfterChange("/mojiNalogi");
+            }, 500);
         } else {
             // Display error message from server if update failed.
             document.getElementById("message").textContent = data.message || "Napaka";
@@ -311,7 +333,7 @@ form.addEventListener("submit", async (event) => {
     
     // Catch any errors that may occur.
     } catch (error) {
-        showMessage("Napaka pri pošiljanju podatkov na strežnik!");
+        showMessage(error.message || "Napaka pri pošiljanju podatkov na strežnik!");
         console.error("Request failed:", error);
     }
 });
