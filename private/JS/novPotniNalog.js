@@ -99,10 +99,14 @@ submitNalog.addEventListener("submit", async (event) => {
         const data = await response.json();
 
         // Check if the travel order was successfully created.
+        // Check if the travel order was successfully created.
         if (data.success) {
             // Display success message and clear the form for new entry.
             showFormMessage("Potni nalog je bil uspešno ustvarjen.", "success");
             document.getElementById("travelOrderForm").reset();
+            setTimeout(() => {
+                window.goToPreviousPage("/admin");
+            }, 750);
         } else {
             // Display error message returned from server.
             showFormMessage(data.message || "Napaka pri shranjevanju.");

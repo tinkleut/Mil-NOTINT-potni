@@ -121,6 +121,10 @@ async function izbrisiZakljucenOrder(orderId) {
         // Reload the travel orders list after successful deletion to reflect changes.
         await loadTravelOrders();
 
+        setTimeout(() => {
+            window.goToPreviousPage("/admin");
+        }, 750);
+
     } catch (error) {
         // Log error if deletion fails.
         console.error(error);

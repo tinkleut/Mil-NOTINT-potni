@@ -114,6 +114,10 @@ async function approve(orderId) {
         // Reload the travel orders list after successful approval to reflect changes.
         await loadTravelOrders();
 
+        setTimeout(() => {
+            window.goToPreviousPage("/admin");
+        }, 750);
+
     } catch (error) {
         // Log error for debugging.
         console.error(error);

@@ -121,6 +121,10 @@ async function disapprove(orderId) {
         // Display success message to the user.
         showAdminMessage("Potni nalog je bil zavrnjen.", "success");
 
+        setTimeout(() => {
+            window.goToPreviousPage("/admin");
+        }, 750);
+
     } catch (error) {
         // Log error for debugging.
         console.error(error);

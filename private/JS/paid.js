@@ -153,6 +153,10 @@ async function endOrder(orderId) {
         // Revoke the temporary URL to free up memory and prevent memory leaks
         URL.revokeObjectURL(downloadUrl);
 
+        setTimeout(() => {
+            window.goToPreviousPage("/admin");
+        }, 750);
+
         // Reload the travel orders list after successful completion to reflect changes.
         await loadTravelOrders();
 

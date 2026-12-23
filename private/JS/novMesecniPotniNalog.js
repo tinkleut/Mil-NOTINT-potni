@@ -163,6 +163,9 @@ async function submitMonthlyTravelOrder(event) {
         ["ime", "priimek", "prebivalisce", "delovno_mesto", "registerska", "vin"].forEach(id => setFieldValue(id, ""));
         setCurrentMonthFirstDay();
         toggleOtherVehicle();
+        setTimeout(() => {
+            window.goToPreviousPage("/admin");
+        }, 750);
     } catch (error) {
         showMessage(error.message);
     }
