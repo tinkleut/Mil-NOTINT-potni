@@ -323,8 +323,8 @@ function restoreReceiptAttachments(attachments, receiptIds) {
 
 // DEFINE SERVER PORT
 // Port on which the localhost will run the website.
-const PORT = 3000;
-const APP_BASE_URL = "http://hr.corp.milsistemika.com:3000";
+const PORT = 1500;
+const APP_BASE_URL = "http://hr.corp.milsistemika.com:1500";
 
 // CONFIGURE EXPRESS SESSION MANAGEMENT
 // Set up session handling with secure cookie settings.
