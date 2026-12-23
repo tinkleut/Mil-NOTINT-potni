@@ -484,7 +484,7 @@ db.exec(`
     INSERT OR IGNORE INTO users
     (ime, priimek, email, delovno_mesto, username, geslo, prebivalisce, role, status, registerska, vin)
     VALUES
-    ('Boris', 'Gašperin', 'boris.gasperin@milsistemika.com', 'Operativni direktor', 'borisg', 'NotPassword1.', 'Hruševo 152,1356  Dobrova', 'admin', 'Active', 'LJ08-EDN', 'TMBEK9PJ2P4014939'),
+    ('Boris', 'Gašperin', 'boris.gasperin@milsistemika.com', 'Operativni direktor', 'borisg', 'NotPassword1.', 'Hruševo 152,1356  Dobrova', 'admin', 'Active', 'LJ NL-231', 'JF1BP9LKB7G073453'),
 
     ('Hana', 'Zupančič', 'hana.zupancic@milsistemika.com', 'Pravnik', 'hanaz', 'NotPassword1.', 'Celovška cesta 147,1000  Ljubljan', 'zaposleni', 'Active', 'nima', 'nima'),
 
