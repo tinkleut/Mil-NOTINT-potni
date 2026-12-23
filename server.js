@@ -417,6 +417,11 @@ app.get("/admin", requireAdmin, (req, res) => {
     res.sendFile(__dirname + "/private/HTML/admin.html");
 })
 
+// CHANGE PASSWORD
+app.get("/admin/changePasswordAdmin", requireAdmin, (req, res) => {
+   res.sendFile(__dirname + "/private/HTML/changePasswordAdmin.html") 
+});
+
 // CREATE NEW TRAVEL ORDER PAGE
 app.get("/admin/novPotniNalog", requireAdmin, (req, res) => {
    res.sendFile(__dirname + "/private/HTML/novPotniNalog.html") 
@@ -669,7 +674,7 @@ app.post("/logout", (req, res) => {
 
 // CHANGE PASSWORD API ENDPOINT
 // Allow authenticated users to change their password.
-app.post("/changePassword", requireLogin, (req, res) => {
+app.post("/changePassword", requireTravelOrderSession, (req, res) => {
 
     // Extract username and new passwords from request body.
     const {username, password, Apassword} = req.body;
@@ -757,7 +762,7 @@ app.post("/changePassword", requireLogin, (req, res) => {
 
 
 // GET USERS NAME USING API, USED FOR AUTOFILL
-app.get("/api/user_info", requireLogin, (req, res) => {
+app.get("/api/user_info", requireTravelOrderSession, (req, res) => {
 
     try {
 
